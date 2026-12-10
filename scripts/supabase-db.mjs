@@ -5,7 +5,7 @@
 //   npm run db:push -- --apply   -> actually applies them
 //   npm run db:types             -> regenerates src/types/database.ts
 //
-// The Supabase CLI is fetched by npx on first use (it's a large download).
+// The Supabase CLI is installed as a dev dependency (`npm install` provides it).
 import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 
@@ -33,16 +33,13 @@ if (command === 'push') {
   process.exit(1)
 }
 
-// Optional: SUPABASE_CLI=<path to supabase(.exe)> in .env.local reuses an
-// already-downloaded CLI instead of fetching it with npx.
-const cli = process.env.SUPABASE_CLI
-const res = cli
-  ? spawnSync(cli, args, { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 })
-  : spawnSync('npx', ['--yes', 'supabase', ...args.map((a) => JSON.stringify(a))], {
-      shell: true,
-      encoding: 'utf8',
-      maxBuffer: 20 * 1024 * 1024,
-    })
+// Uses the project's own Supabase CLI (the `supabase` dev dependency);
+// `--no` stops npx from downloading anything if it's missing.
+const res = spawnSync('npx', ['--no', 'supabase', ...args.map((a) => JSON.stringify(a))], {
+  shell: true,
+  encoding: 'utf8',
+  maxBuffer: 20 * 1024 * 1024,
+})
 if (res.error) {
   console.error(`Could not start the Supabase CLI: ${res.error.message}`)
   process.exit(1)
