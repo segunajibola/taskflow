@@ -1,0 +1,253 @@
+# Autonomous build report — Taskflow
+
+Session: 10 Dec 2026. Starting point: Phases 1–2 built but never run against a
+real database. End point: Phases 3–8 built, the database is live on your
+Supabase project (`taskflow`, ref `eotmxkzenrkmampdcgfg`), and the app is
+tested end to end in a real (headless) browser.
+
+**Bottom line:** everything works except push notifications. The push code is
+written and the database side of it is tested, but nothing can be delivered
+until you set one private key and deploy two functions. The Supabase CLI
+refuses to deploy for an AI agent without a person confirming, so that's your
+job. It takes about 10 minutes; see section G.
+
+---
+
+## A. Completed features
+
+Unless a line says otherwise, each one below was checked by automated tests
+against your live Supabase project (see F).
+
+**Phase 3 — Dashboard and layout**
+- A sidebar on desktop (Home, All tasks, Calendar, Progress, Settings) and a bottom tab bar on mobile with a floating **+** button.
+- The dashboard shows:
+  - a greeting with your name, and the date in your time zone
+  - 4 summary cards: due today, overdue, done today and this week's on-time %. Each card opens a filtered list.
+  - sections for **Overdue** (red), **Today**, **Next 7 days**, **No date** and a folded **Completed today**, plus a "scheduled later" link
+- Loading skeletons, error states with **Try again**, and empty states with an **Add a task** button.
+- A dismissible install prompt: a real install button on Android and desktop, Share → Add to Home Screen steps on iPhone.
+
+**Phase 4 — Task management**
+- Add and edit tasks. A form opens as a bottom sheet on phones and a dialog on desktop, with:
+  - title and notes
+  - due date, with quick picks (Today, Tomorrow, Next week) and an optional time
+  - priority: low, medium, high or urgent
+  - category, including creating a new one from the form
+  - repeat: daily, weekdays, weekly, monthly or yearly
+  - reminders, either relative to the deadline ("1 hour before") or at any date and time
+- Complete and reopen tasks, with an **Undo** toast. Archive and restore. Delete, with a confirmation and an **Undo** toast.
+- Reschedule from any task card's **⋯** menu or from the task details: Today, Tomorrow, This weekend, Next week, No date, or Pick a date. The task keeps its time of day, and its upcoming reminders move with it.
+- The task details screen shows status, due date, priority, category, repeat, completion time, and each reminder with whether it's been sent.
+- An **All tasks** page (`/tasks`) with:
+  - search across titles and notes
+  - filters by status (To do, Today, Overdue, Upcoming, No date, Completed, Archived, Everything), category and priority
+  - sorting by due date, priority, newest or title
+  - filters saved in the web address, so the back button and dashboard links work
+- Categories can be added, renamed and deleted in Settings; deleting a category keeps its tasks. Duplicate names are refused, ignoring capitals.
+- **Repeating tasks:** completing one creates the next occurrence in your time zone and copies its reminders over. This happens in the database, so it works the same on every device, and reopening and re-completing a task never creates a duplicate.
+- Every change shows instantly. If saving fails it rolls back and explains why in plain English, and the dashboard, calendar and progress views all update together.
+- Keyboard shortcuts on desktop: **N** adds a task and **/** opens search.
+
+**Phase 5 — Calendar and progress**
+- Calendar (`/calendar`):
+  - **Month** view: a grid with dots for each day's tasks, where red means overdue and green means all done; tapping a day lists its tasks
+  - **Week** view: 7 days, each with its tasks
+  - **Day** view: that day's tasks plus the ones completed that day
+  - previous, next and **Today** buttons, and **+** to add a task on any date
+- Progress (`/progress`) for a **day, week or month**, with previous, next and **Now**:
+  - tiles for tasks completed, on-time rate (the % of tasks due in the period that got done), overdue, and your streak of days in a row with something completed
+  - a chart of completions per day, week or month, with hover tooltips and a table view for screen readers
+  - completion history grouped by day
+- Every number is calculated from your real tasks, in your profile's time zone.
+
+**Phase 6 — PWA and offline** (most of this was already in place from Phase 1; this phase added the rest)
+- Manifest, icons, standalone display, the service worker, the offline app shell and the "update available" prompt all carried over from Phase 1.
+- New in this phase:
+  - App shortcuts: long-pressing the app icon offers **Add task** and **Calendar**.
+  - An **offline copy of your data**: tasks, categories and profile are kept on the device, so the app opens and shows them with no connection. The copy is cleared when you log out.
+  - The offline banner now explains that you're seeing your last synced tasks.
+
+**Phase 7 — Push notifications** (written, and the database side is tested; delivery needs the steps in G)
+- Settings → **Notifications**:
+  - an on/off switch for all your devices
+  - **Turn on / Turn off** for this device, with separate instructions for iPhone and iPad (Home Screen app required on iOS 16.4+), for blocked permissions, and for browsers without push support
+  - a list of your devices, with **Remove** for each one
+  - a **Send test** button
+- Devices are registered through a secure database function. Each user can have several devices. If someone else logs in on the same device, the device moves to their account, so the previous person stops getting notifications there.
+- When you log out, notifications are switched off on that device.
+- **Supabase Cron** checks every minute but only wakes the sender function when a reminder is actually due. It reads its settings from Supabase Vault, which I've already configured.
+- The **`send-reminders`** Edge Function:
+  - only accepts requests that carry the cron secret, and checks it in constant time
+  - picks up due reminders in a way that makes duplicates impossible: with two runs started at the same moment, exactly one of them gets each reminder (tested)
+  - skips reminders whose task is done, and users who switched notifications off
+  - sends to every device you've registered
+  - deletes devices the push service reports as gone (404 or 410), retries temporary failures up to 3 times, and drops a device after 10 failures
+  - logs every reminder in `notification_logs`
+- The **`send-test-notification`** Edge Function only works for a logged-in user.
+- The service worker shows the notification, and tapping it opens the app straight onto that task (`/dashboard?task=…`).
+
+**Phase 8 — Testing and optimisation**
+- Found and fixed **5 real bugs** by testing against the live database and browser:
+  1. The new Supabase project doesn't grant table access by default. Every data request failed with "permission denied" until I added a migration with explicit permissions.
+  2. A broken import made type definitions unreadable in the test configuration.
+  3. A counting bug in the notification sender.
+  4. Two lint issues.
+  5. The database connection string used an address that's unreachable from your network. It now uses the pooler address (see G).
+- Added a security review (section D) and three new automated test suites (section F).
+
+**Phase 1–2 items that now have live verification:** all 10 auth scenarios pass against the real project.
+
+## B. Incomplete or not verified
+
+| Item | Status |
+|---|---|
+| Edge Functions deployed | **Not deployed.** The Supabase CLI requires a person to confirm deployments made by an AI agent. Run the 2 commands in G. |
+| Real push delivery to a phone | **Untested.** It needs `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`, which only you can supply, plus the deployment. |
+| Edge Function code | Written for Deno, but **not type-checked or run**: Deno isn't installed here and the functions aren't deployed. The first real run might show small issues. |
+| Confirmation and reset emails actually arriving | **Not verified.** Supabase's built-in email sender hit its hourly limit during testing. The reset flow is verified with a link generated directly. Add your own email provider (see G). |
+| Real phones (iPhone and Android) | Tested in desktop Chrome with a phone-sized screen, not on actual devices. Installation and notification permissions need a real-device check. |
+| Making changes while offline | Viewing works offline. Adding or changing tasks needs a connection and shows a clear error otherwise. A queue of offline changes isn't built. |
+| Monthly repeats from the 29th–31st | They drift: 31 Jan → 28 Feb → 28 Mar. This is a documented limitation. |
+| Changing your email address | Not built; the field is read-only, as the Phase 2 brief asked. |
+| Git | The folder isn't a git repository, so nothing has been committed. |
+
+## C. Files created and modified (main ones)
+
+**New screens:** `src/pages/TasksPage.tsx`. **Rewritten:** `HomePage.tsx` (the dashboard), `CalendarPage.tsx`, `ProgressPage.tsx`. **Extended:** `SettingsPage.tsx` (Notifications and Categories sections), `App.tsx` (the `/tasks` route and toasts).
+
+**Components:**
+- `components/tasks/`: TaskCard, TaskCheckbox, TaskList, TaskFormDialog, TaskDetailsDialog, RescheduleMenu, task-meta
+- `components/dashboard/`: SummaryCards, InstallBanner, CompletionChart
+- `components/settings/`: CategoryManager, NotificationSettings
+- `components/ui/`: dialog (bottom sheet on mobile), dropdown-menu, switch, segmented-control, textarea, confirm-dialog
+- `components/layout/`: AddTaskButton now works; AppShell, nav-items, Sidebar and OfflineBanner updated
+
+**State and logic:**
+- `contexts/`: TaskUIProvider (Add, Edit and Details dialogs, and links from notifications) and ToastProvider. AuthProvider now handles the offline copy and push sync.
+- `hooks/`: useTasks (with instant updates), useCategories, usePush, useTaskActions, useTaskUI, useNow, useTimeZone, useToast, useKeyboardShortcuts
+- `services/`: tasks, categories, push. Profile now also handles the notification preference.
+- `utils/`, all pure functions that are unit-tested:
+  - `dates.ts`: time zones, including clock-change days
+  - `task-logic.ts`: grouping, search, filter, sort and statistics
+  - `reminders.ts`, `reschedule.ts`, `push-support.ts`, `categories.ts`
+- `lib/offline-cache.ts` and `lib/validation/task-schemas.ts`
+- `types/database.ts`, now **generated from the live database**, and `types/task.ts` with the app's own type names
+
+**Backend:**
+- `supabase/functions/_shared/push.ts`, `send-reminders/index.ts`, `send-test-notification/index.ts`
+- `supabase/config.toml`, which says how each function is authorised
+
+**Scripts:**
+- `scripts/test-tasks.mts`: live database tests
+- `scripts/ui-smoke.mts`: browser tests
+- `scripts/setup-reminders.mts`: cron secret and Vault setup
+- `scripts/supabase-db.mjs`: can now reuse an existing CLI download
+
+**Config:** `vite.config.ts` (app shortcuts), `.env.example` (new placeholders), `.gitignore` (screenshots folder), `package.json` (new scripts).
+
+## D. Database changes
+
+All of these are applied to your project. Every one only adds things; no data was deleted or rewritten. The database was empty before.
+
+| Migration | What it does |
+|---|---|
+| `20261209000001_initial_schema.sql` | (Phase 1) Tables, RLS, triggers, reminder claiming |
+| `20261210000001_profile_hardening.sql` | (Phase 2) Time-zone check, safe signup trigger, profile column permissions |
+| `20261210000002_api_grants.sql` | **New.** Explicit table permissions for the app's roles. Signed-out visitors get none. |
+| `20261210000003_tasks_reminders_push.sql` | **New.** Repeating tasks (`next_task_id`, `next_occurrence()`, the trigger that creates the next occurrence); no duplicate reminder times; reminder `attempts`; `profiles.notifications_enabled`; device info on `push_subscriptions`; `register_push_subscription()`; `claim_due_reminders()` now includes time zone and preference |
+| `20261210000004_reminder_cron.sql` | **New.** Enables `pg_cron` and `pg_net`; `configure_reminder_cron()`, which only the backend can call; `invoke_send_reminders()`; schedules the cron job `taskflow-send-reminders` every minute |
+| `20261210000005_owner_defaults.sql` | **New.** `user_id` fills itself in from the session, so the app never sends a user ID |
+
+**Other database changes I made:** `npm run setup:reminders` stored the functions URL and the cron secret in Supabase Vault. **You don't need to run any SQL by hand.**
+
+**Security review:**
+- RLS is on for all 6 tables. A user can only read or change their own rows, and you can't create data owned by someone else, attach someone else's category, or add a reminder to someone else's task. All of this is tested live.
+- Permissions are set per column: on profiles, users can only change name, time zone and the notification preference. Users can't mark reminders as sent or write notification logs.
+- Every privileged database function pins its search path and is callable only by the roles that need it. Normal users can't claim reminders, trigger the sender or change the cron settings (tested).
+- The service-role key appears only in local test and setup scripts and in Supabase's own function runtime, never in browser code. The frontend's `VITE_` variables are all public by design.
+- The cron function checks its secret in constant time.
+- Known trade-off: the offline copy of your data lives in the browser's local storage, the same place Supabase keeps the login. It's cleared when you log out.
+
+## E. External configuration still required
+
+| What | Status |
+|---|---|
+| Supabase URL, anon key, service key, DB URL | ✅ in `.env.local` |
+| `VITE_VAPID_PUBLIC_KEY` | ✅ in `.env.local` |
+| **`VAPID_PRIVATE_KEY`** (function secret) | ❌ Needed. It must be the pair of your public key. |
+| **`VAPID_SUBJECT`** (function secret) | ❌ Needed, e.g. `mailto:you@yourdomain.com` |
+| `CRON_SECRET` | ✅ Generated, saved in `.env.local` and in Vault. ❌ Still needs setting as a function secret (G step 2). |
+| `VAPID_PUBLIC_KEY` (function secret) | ❌ The same value as `VITE_VAPID_PUBLIC_KEY` (G step 2) |
+| Edge Function deployment | ❌ G step 3 |
+| Cron job | ✅ Scheduled and configured; it does nothing until the functions exist |
+| Email sending (SMTP) | ❌ Recommended, because the built-in sender is heavily rate-limited (G step 5) |
+| Auth URLs, password policy | ❌ Dashboard settings (G step 4) |
+| Vercel environment variables | ❌ When you deploy (G step 6) |
+
+## F. Test results (final run, all on the final code)
+
+| Check | Result |
+|---|---|
+| TypeScript (`npm run typecheck`, strict) | ✅ 0 errors |
+| Lint (`npm run lint`, oxlint, the project's ESLint-compatible linter) | ✅ 0 warnings, 0 errors |
+| Unit tests (`npm test`) | ✅ **69/69** pass: validation, errors, route rules, time zones and daylight saving, grouping, search, filter, sort, statistics, reschedule, reminders |
+| Production build (`npm run build`) | ✅ Builds; the service worker caches 35 files |
+| Live auth (`npm run test:auth`) | ✅ **11/11**. One step was a partial skip: the reset email wasn't sent because of Supabase's email limit. |
+| Live tasks and database security (`npm run test:tasks`) | ✅ **12/12**: user isolation, ownership, completion rules, reminder protection, repeating tasks, repeat rules, cascades, devices, duplicate-free claiming, permissions |
+| Browser test (`npm run test:ui`, headless Chrome, phone and desktop) | ✅ **14/14**, 0 console errors, passed twice in a row. Covers login redirect, validation, dashboard, adding a task through the form, completing with Undo, details, search and filters, calendar month/week/day, progress, settings, dark mode, desktop sidebar, PWA manifest and service worker, and logout clearing stored data. |
+| Push delivery, Edge Function runtime, real phones, email arrival | ⚠️ **Not tested.** See B. |
+
+The screenshots from the browser test are in `ui-screenshots/`.
+
+## G. Manual tasks for you
+
+1. **Find your VAPID private key.** It's the other half of the public key you put in `.env.local`, so it came from the same `npx web-push generate-vapid-keys` run. If you no longer have it, run that command again and put the **new public key** into `VITE_VAPID_PUBLIC_KEY` as well, so the two match.
+
+2. **Set the function secrets.** In the `taskflow` folder, make a temporary file called `fn-secrets.env` (and don't commit it):
+   ```
+   CRON_SECRET=<copy the CRON_SECRET line's value from .env.local>
+   VAPID_PUBLIC_KEY=<same as VITE_VAPID_PUBLIC_KEY>
+   VAPID_PRIVATE_KEY=<your private key>
+   VAPID_SUBJECT=mailto:<your email>
+   ```
+   Then run the command below and delete the file afterwards. (`npx supabase` also works; the full path just reuses the copy already downloaded for RESH.)
+   ```
+   "C:/Users/DELL LATITUDE 5340/Desktop/Programming/resh/node_modules/@supabase/cli-windows-x64/bin/supabase.exe" secrets set --project-ref eotmxkzenrkmampdcgfg --env-file fn-secrets.env
+   ```
+
+3. **Deploy the functions:**
+   ```
+   "C:/Users/DELL LATITUDE 5340/Desktop/Programming/resh/node_modules/@supabase/cli-windows-x64/bin/supabase.exe" functions deploy --project-ref eotmxkzenrkmampdcgfg --use-api
+   ```
+
+4. **Supabase dashboard → Authentication:**
+   - **URL Configuration:** set the Site URL to your Vercel URL (or `http://localhost:5173` for now). Add `http://localhost:5173/**` and `https://<your-vercel-domain>/**` to Redirect URLs.
+   - **Providers → Email:** set the minimum password length to 8, requiring letters and digits.
+
+5. **Email (recommended):** Authentication → SMTP Settings → add a provider. Resend, Brevo, Postmark and others offer free tiers. Without one, confirmation and reset emails only reach your Supabase team members, a few per hour.
+
+6. **Deploy to Vercel:** import the folder (or push it to GitHub first). Use framework **Vite**, build `npm run build`, output `dist`. Add these environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_VAPID_PUBLIC_KEY`. Nothing else, and never the service key. `vercel.json` already handles page routing and caching.
+
+7. **Test notifications on your phone:**
+   - Open the deployed app. On iPhone, add it to the Home Screen first and open it from there.
+   - Go to Settings → Notifications → **Turn on**, then **Send test**.
+   - Create a task due in 5 minutes with a reminder "At time of task", lock the phone and wait. The reminder should arrive within about a minute of its time.
+   - Delivery logs are in the `notification_logs` table.
+
+8. **Changes I made to your `.env.local`:**
+   - `SUPABASE_DB_URL` now uses the session-pooler address. Your original line is kept as a comment; the direct `db.…` address is IPv6-only and failed from your network.
+   - Added `SUPABASE_CLI`, the path to RESH's CLI.
+   - Added `CRON_SECRET`.
+   - There's a backup of the original in my scratch folder, but none of your values were removed.
+
+9. **Optional:** run `git init` and make a first commit. `.env.local` is already ignored.
+
+## H. Recommended next steps
+
+1. **Finish push** (steps G1–G3 and G7), and fix whatever the first real run of the functions shows. This is the only core feature not proven end to end.
+2. **Test on real devices**, an iPhone and an Android phone: installing, notification permission, the layout around the notch and home bar, and the date and time pickers.
+3. **Set up SMTP** and run `npm run test:auth` again, so the password-reset email itself is verified.
+4. **Deploy to Vercel** and run `npm run test:ui` against a local build after every change. It catches regressions in about a minute.
+5. Then, nice-to-haves: a queue for changes made offline; a home-screen badge for overdue count; reordering tasks by dragging; a "smart" monthly repeat for dates near the end of the month.
+
+**How to run everything:** `npm run dev` starts the app. `npm test && npm run test:auth && npm run test:tasks && npm run build && npm run test:ui` runs the full check.

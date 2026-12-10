@@ -1,0 +1,11 @@
+# Supabase CLI project settings (only the parts this project customises).
+project_id = "taskflow"
+
+[functions.send-reminders]
+# Called by Supabase Cron, authenticated with the CRON_SECRET header instead
+# of a user JWT.
+verify_jwt = false
+
+[functions.send-test-notification]
+# Called from the app by a signed-in user.
+verify_jwt = true

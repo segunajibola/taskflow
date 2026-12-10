@@ -1,0 +1,77 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+
+import { AppShell } from '@/components/layout/AppShell'
+import { FullScreenLoader } from '@/components/layout/FullScreenLoader'
+import { PwaUpdatePrompt } from '@/components/layout/PwaUpdatePrompt'
+import { RouteGuard } from '@/components/layout/RouteGuard'
+import { AuthProvider } from '@/contexts/AuthProvider'
+import { ThemeProvider } from '@/contexts/ThemeProvider'
+import { ToastProvider } from '@/contexts/ToastProvider'
+import { envError } from '@/lib/env'
+import { queryClient } from '@/lib/query-client'
+import HomePage from '@/pages/HomePage'
+import SetupRequiredPage from '@/pages/SetupRequiredPage'
+
+// The dashboard loads immediately; other screens are split into separate
+// files so the first load on a phone stays small.
+const TasksPage = lazy(() => import('@/pages/TasksPage'))
+const CalendarPage = lazy(() => import('@/pages/CalendarPage'))
+const ProgressPage = lazy(() => import('@/pages/ProgressPage'))
+const SettingsPage = lazy(() => import('@/pages/SettingsPage'))
+const LoginPage = lazy(() => import('@/pages/LoginPage'))
+const RegisterPage = lazy(() => import('@/pages/RegisterPage'))
+const ForgotPasswordPage = lazy(() => import('@/pages/ForgotPasswordPage'))
+const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'))
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      {envError ? (
+        <SetupRequiredPage />
+      ) : (
+        <QueryClientProvider client={queryClient}>
+          <ToastProvider>
+          <AuthProvider>
+            <BrowserRouter>
+              <Suspense fallback={<FullScreenLoader />}>
+                <Routes>
+                  <Route index element={<Navigate to="/dashboard" replace />} />
+
+                  {/* Signed-out only */}
+                  <Route element={<RouteGuard access="guest" />}>
+                    <Route path="login" element={<LoginPage />} />
+                    <Route path="register" element={<RegisterPage />} />
+                    <Route path="forgot-password" element={<ForgotPasswordPage />} />
+                  </Route>
+
+                  {/* Open while completing a reset from an email link */}
+                  <Route element={<RouteGuard access="recovery" />}>
+                    <Route path="reset-password" element={<ResetPasswordPage />} />
+                  </Route>
+
+                  {/* Signed-in only */}
+                  <Route element={<RouteGuard access="protected" />}>
+                    <Route element={<AppShell />}>
+                      <Route path="dashboard" element={<HomePage />} />
+                      <Route path="tasks" element={<TasksPage />} />
+                      <Route path="calendar" element={<CalendarPage />} />
+                      <Route path="progress" element={<ProgressPage />} />
+                      <Route path="settings" element={<SettingsPage />} />
+                    </Route>
+                  </Route>
+
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </Suspense>
+            </BrowserRouter>
+          </AuthProvider>
+          </ToastProvider>
+        </QueryClientProvider>
+      )}
+      <PwaUpdatePrompt />
+    </ThemeProvider>
+  )
+}
