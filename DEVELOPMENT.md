@@ -15,6 +15,15 @@ Supabase (Postgres, Auth, Edge Functions, Cron), deployed on Vercel.
 | 6 | PWA & offline: app shortcuts, offline copy of data, offline banner, update prompt | Done 2026-12-10 |
 | 7 | Push notifications: devices, preference, cron, send-reminders + send-test-notification functions | Code done, DB side tested. Functions not deployed; VAPID private key needed (see AUTONOMOUS_BUILD_REPORT.md) |
 | 8 | Testing & optimisation: live DB tests, browser tests, security review, bundle splitting | Done 2026-12-10 (`test:ui` 14/14) |
+| 9 | Enhancements: notification Done/Snooze buttons, quick add with natural language, offline changes queue (`src/lib/outbox.ts`), checklists (subtasks), morning summary | Done 2026-12-10 (`test:tasks` 16/16, `test:ui` 17/17); push parts need the functions deployed |
+
+**Offline changes:** every task/checklist/category change is a plain operation
+(`src/lib/task-ops.ts`). It's applied to the screen at once and sent through
+the outbox, which sends it straight away when online, or queues it in
+localStorage (per account) and replays it in order on reconnect. Unsynced
+operations are re-applied on top of every server fetch, so a refresh never
+hides them. New rows use client-made UUIDs, so a replay of a create that
+already landed is recognised (primary-key conflict) and treated as done.
 
 Full status, test results and remaining manual steps: [AUTONOMOUS_BUILD_REPORT.md](AUTONOMOUS_BUILD_REPORT.md).
 

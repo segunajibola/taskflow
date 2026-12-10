@@ -1,4 +1,4 @@
-import { AlarmClock, CalendarClock, Flag, MoreHorizontal, Repeat, Tag } from 'lucide-react'
+import { AlarmClock, CalendarClock, Flag, ListChecks, MoreHorizontal, Repeat, Tag } from 'lucide-react'
 import { memo } from 'react'
 
 import { useToggleComplete } from '@/hooks/useTaskActions'
@@ -27,6 +27,8 @@ export const TaskCard = memo(function TaskCard({ task, categoryName, now, tz, hi
   const done = status === 'completed'
   const archived = status === 'archived'
   const activeReminders = task.reminders.filter((r) => r.is_active && !r.sent_at).length
+  const steps = task.subtasks.length
+  const stepsDone = task.subtasks.filter((s) => s.is_done).length
 
   return (
     <li
@@ -84,6 +86,13 @@ export const TaskCard = memo(function TaskCard({ task, categoryName, now, tz, hi
             <span className="flex items-center gap-1">
               <Tag className="size-3.5" aria-hidden />
               {categoryName}
+            </span>
+          )}
+          {steps > 0 && (
+            <span className={cn('flex items-center gap-1', steps === stepsDone && 'text-status-completed')}>
+              <ListChecks className="size-3.5" aria-hidden />
+              <span className="sr-only">Checklist:</span>
+              {stepsDone}/{steps}
             </span>
           )}
           {task.repeat_rule && <Repeat className="size-3.5" aria-label="Repeats" />}

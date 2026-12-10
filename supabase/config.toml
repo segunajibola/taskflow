@@ -9,3 +9,9 @@ verify_jwt = false
 [functions.send-test-notification]
 # Called from the app by a signed-in user.
 verify_jwt = true
+
+[functions.notification-action]
+# Called by the service worker when "Done" / "Snooze" is tapped on a
+# notification. Authenticated by the signed token in the request instead of
+# a user JWT (the service worker has no login session).
+verify_jwt = false

@@ -32,7 +32,11 @@ export function CategoryManager() {
     }
     setError(null)
     try {
-      await create.mutateAsync(parsed.data)
+      const { existed } = await create.mutateAsync(parsed.data)
+      if (existed) {
+        setError('You already have a category with that name.')
+        return
+      }
       setName('')
     } catch (err) {
       setError(friendlyMessage(err))

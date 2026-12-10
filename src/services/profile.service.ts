@@ -5,6 +5,9 @@ export interface ProfileUpdate {
   full_name?: string
   timezone?: string
   notifications_enabled?: boolean
+  daily_summary_enabled?: boolean
+  /** 'HH:mm' in the profile's time zone */
+  daily_summary_time?: string
 }
 
 export const profileService = {

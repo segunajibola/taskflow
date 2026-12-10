@@ -13,6 +13,7 @@ import type { Theme } from '@/contexts/theme-context'
 import { useAuth } from '@/hooks/useAuth'
 import { useInstallPrompt } from '@/hooks/useInstallPrompt'
 import { useProfile } from '@/hooks/useProfile'
+import { usePendingChanges } from '@/hooks/useTasks'
 import { useTheme } from '@/hooks/useTheme'
 import { cn } from '@/lib/utils'
 import { friendlyMessage } from '@/utils/auth-errors'
@@ -31,6 +32,7 @@ export default function SettingsPage() {
   const install = useInstallPrompt()
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState<string | null>(null)
+  const pendingChanges = usePendingChanges()
 
   const handleLogout = async () => {
     setSigningOut(true)
@@ -156,6 +158,12 @@ export default function SettingsPage() {
             {signingOut ? <Loader2 className="animate-spin" aria-hidden /> : <LogOut aria-hidden />}
             Log out
           </Button>
+          {pendingChanges > 0 && (
+            <p className="text-muted-foreground text-xs">
+              {pendingChanges} change{pendingChanges === 1 ? " hasn't" : "s haven't"} synced yet. Logging out tries to
+              send {pendingChanges === 1 ? 'it' : 'them'} first; if you're offline, {pendingChanges === 1 ? 'it' : 'they'} will be lost.
+            </p>
+          )}
           {signOutError && <p className="text-destructive text-xs" role="alert">{signOutError}</p>}
         </div>
       </div>

@@ -3,7 +3,10 @@ import type { QueryClient } from '@tanstack/react-query'
 // Keeps a copy of the user's tasks, categories and profile in localStorage so
 // the app can show them when opened offline. Cleared on logout.
 
+// All saved copies start with this; the version changes when the saved
+// shape changes (v2: tasks include their checklist).
 const PREFIX = 'taskflow-cache:'
+const VERSIONED_PREFIX = PREFIX + 'v2:'
 const PERSISTED = new Set(['tasks', 'categories', 'profile'])
 
 interface Saved {
@@ -11,7 +14,7 @@ interface Saved {
   data: unknown
 }
 
-const storageKey = (queryKey: readonly unknown[]) => PREFIX + JSON.stringify(queryKey)
+const storageKey = (queryKey: readonly unknown[]) => VERSIONED_PREFIX + JSON.stringify(queryKey)
 
 /** Put saved data into the query cache (marked old, so it refetches when online). */
 export function hydrateOfflineCache(client: QueryClient, userId: string) {

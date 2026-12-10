@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlarmClock, Loader2, Plus, X } from 'lucide-react'
+import { AlarmClock, ListChecks, Loader2, Plus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 
@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Textarea } from '@/components/ui/textarea'
+import type { NewTaskDefaults } from '@/contexts/task-ui-context'
 import { useCategories, useCreateCategory } from '@/hooks/useCategories'
 import { useCreateTask, useUpdateTask } from '@/hooks/useTasks'
 import { taskFormSchema, type ReminderEntry, type TaskFormValues } from '@/lib/validation/task-schemas'
@@ -50,7 +51,7 @@ interface TaskFormDialogProps {
   onOpenChange: (open: boolean) => void
   /** editing this task; undefined = creating */
   task?: TaskWithReminders
-  defaults?: { dueDate?: string; categoryId?: string }
+  defaults?: NewTaskDefaults
   tz: string
 }
 
@@ -61,14 +62,14 @@ function initialValues(
 ): TaskFormValues {
   if (!task) {
     return {
-      title: '',
+      title: defaults?.title ?? '',
       description: '',
-      priority: 'medium',
-      categoryId: defaults?.categoryId ?? '',
-      newCategoryName: '',
+      priority: defaults?.priority ?? 'medium',
+      categoryId: defaults?.newCategoryName ? '__new' : (defaults?.categoryId ?? ''),
+      newCategoryName: defaults?.newCategoryName ?? '',
       dueDate: (defaults?.dueDate ?? '') as TaskFormValues['dueDate'],
-      dueTime: '',
-      repeatRule: '',
+      dueTime: (defaults?.dueDate && defaults.dueTime ? defaults.dueTime : '') as TaskFormValues['dueTime'],
+      repeatRule: (defaults?.dueDate && defaults.repeatRule ? defaults.repeatRule : '') as TaskFormValues['repeatRule'],
       reminders: [],
     }
   }
@@ -118,6 +119,15 @@ function TaskForm({ onOpenChange, task, defaults, tz }: TaskFormDialogProps) {
   const updateTask = useUpdateTask()
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [now] = useState(() => new Date())
+  // Checklist items for a new task (an existing task's checklist is edited in its details).
+  const [checklist, setChecklist] = useState<string[]>([])
+  const [checklistDraft, setChecklistDraft] = useState('')
+  const addChecklistItem = () => {
+    const title = checklistDraft.trim().slice(0, 200)
+    if (!title || checklist.length >= 50) return
+    setChecklist((items) => [...items, title])
+    setChecklistDraft('')
+  }
   const today = dayKey(now, tz)
 
   const form = useForm<TaskFormValues>({
@@ -174,7 +184,7 @@ function TaskForm({ onOpenChange, task, defaults, tz }: TaskFormDialogProps) {
       let category_id: string | null = v.categoryId || null
       if (v.categoryId === '__new') {
         const created = await createCategory.mutateAsync(v.newCategoryName)
-        category_id = created.id
+        category_id = created.category.id
       }
       const fields = {
         title: v.title.trim(),
@@ -187,7 +197,9 @@ function TaskForm({ onOpenChange, task, defaults, tz }: TaskFormDialogProps) {
       if (task) {
         await updateTask.mutateAsync({ id: task.id, fields, reminderTimes })
       } else {
-        await createTask.mutateAsync({ fields, reminderTimes })
+        const pendingItem = checklistDraft.trim().slice(0, 200)
+        const subtasks = pendingItem && checklist.length < 50 ? [...checklist, pendingItem] : checklist
+        await createTask.mutateAsync({ fields, reminderTimes, subtasks })
       }
       onOpenChange(false)
     } catch (err) {
@@ -430,6 +442,58 @@ function TaskForm({ onOpenChange, task, defaults, tz }: TaskFormDialogProps) {
             </p>
           )}
         </div>
+
+        {/* ---------------- Checklist (new tasks) ---------------- */}
+        {!isEdit && (
+          <div className="flex flex-col gap-2">
+            <span className="flex items-center gap-1.5 text-sm font-medium">
+              <ListChecks className="text-muted-foreground size-4" aria-hidden /> Checklist
+            </span>
+            {checklist.length > 0 && (
+              <ul className="flex flex-col gap-1.5">
+                {checklist.map((item, i) => (
+                  <li key={`${i}-${item}`} className="bg-muted/50 flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm">
+                    <span className="min-w-0 flex-1 break-words">{item}</span>
+                    <button
+                      type="button"
+                      onClick={() => setChecklist((items) => items.filter((_, j) => j !== i))}
+                      aria-label={`Remove "${item}"`}
+                      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-md p-1 outline-none focus-visible:ring-[3px]"
+                    >
+                      <X className="size-4" aria-hidden />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex gap-2">
+              <Input
+                aria-label="New checklist item"
+                placeholder="Add a step"
+                maxLength={200}
+                value={checklistDraft}
+                onChange={(e) => setChecklistDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    addChecklistItem()
+                  }
+                }}
+                className="h-9"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9"
+                disabled={!checklistDraft.trim() || checklist.length >= 50}
+                onClick={addChecklistItem}
+              >
+                <Plus aria-hidden /> Add
+              </Button>
+            </div>
+          </div>
+        )}
 
         {submitError && <FormError>{submitError}</FormError>}
       </DialogBody>

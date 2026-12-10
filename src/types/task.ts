@@ -17,9 +17,10 @@ export type Category = Tables<'categories'>
 export type Reminder = Tables<'reminders'>
 export type Profile = Tables<'profiles'>
 export type PushDevice = Tables<'push_subscriptions'>
+export type Subtask = Tables<'subtasks'>
 
-/** A task with its reminders, as loaded by the app. */
-export type TaskWithReminders = Task & { reminders: Reminder[] }
+/** A task with its reminders and checklist, as loaded by the app. */
+export type TaskWithReminders = Task & { reminders: Reminder[]; subtasks: Subtask[] }
 
 /**
  * What the user actually sees. "overdue" is never stored in the database;

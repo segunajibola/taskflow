@@ -14,6 +14,10 @@ export interface PushPayload {
   url?: string
   /** same tag replaces an older notification instead of stacking */
   tag?: string
+  /** buttons to show (reminders: "Done" and "Snooze") */
+  actions?: ('done' | 'snooze')[]
+  /** signed token the buttons send back to the notification-action function */
+  actionToken?: string
 }
 
 export type PushResult =

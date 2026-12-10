@@ -1,8 +1,9 @@
-import { BellOff, BellRing, Loader2, Send, Share, Smartphone, Trash2 } from 'lucide-react'
+import { BellOff, BellRing, Loader2, Send, Share, Smartphone, Sunrise, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useProfile, useUpdateProfile } from '@/hooks/useProfile'
@@ -70,6 +71,9 @@ export function NotificationSettings() {
           />
         )}
       </div>
+
+      {/* Morning summary */}
+      {profile.data && <MorningSummary key={profile.data.id} run={run} />}
 
       {/* This device */}
       <div className="flex flex-col gap-3 px-4 py-3 text-sm">
@@ -183,6 +187,63 @@ export function NotificationSettings() {
           <Alert variant={message.tone === 'error' ? 'destructive' : 'default'}>
             <AlertDescription>{message.text}</AlertDescription>
           </Alert>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function MorningSummary({ run }: { run: (fn: () => Promise<unknown>, ok?: string) => Promise<void> }) {
+  const profile = useProfile()
+  const updateProfile = useUpdateProfile()
+  const enabled = profile.data?.daily_summary_enabled ?? false
+  const savedTime = (profile.data?.daily_summary_time ?? '07:00').slice(0, 5)
+  const [time, setTime] = useState(savedTime)
+  const notificationsOn = profile.data?.notifications_enabled ?? true
+
+  const saveTime = () => {
+    if (!/^\d{2}:\d{2}$/.test(time)) {
+      setTime(savedTime)
+      return
+    }
+    if (time !== savedTime) void run(() => updateProfile.mutateAsync({ daily_summary_time: time }), `Morning summary will arrive at ${time}.`)
+  }
+
+  return (
+    <div className="flex flex-col gap-3 px-4 py-3">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <p className="flex items-center gap-1.5 text-sm font-medium" id="notif-summary-label">
+            <Sunrise className="text-muted-foreground size-4" aria-hidden /> Morning summary
+          </p>
+          <p className="text-muted-foreground text-xs">
+            {notificationsOn
+              ? "One notification each day with today's tasks and anything overdue. Skipped when there's nothing."
+              : 'Turn on reminder notifications to get this.'}
+          </p>
+        </div>
+        <Switch
+          aria-labelledby="notif-summary-label"
+          checked={enabled && notificationsOn}
+          disabled={updateProfile.isPending || !notificationsOn}
+          onCheckedChange={(checked) => void run(() => updateProfile.mutateAsync({ daily_summary_enabled: checked }))}
+        />
+      </div>
+      {enabled && notificationsOn && (
+        <div className="flex items-center gap-3 text-sm">
+          <label htmlFor="notif-summary-time" className="text-muted-foreground">
+            Send at
+          </label>
+          <Input
+            id="notif-summary-time"
+            type="time"
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+            onBlur={saveTime}
+            onKeyDown={(e) => e.key === 'Enter' && saveTime()}
+            className="h-9 w-32"
+          />
+          <span className="text-muted-foreground text-xs">your time zone</span>
         </div>
       )}
     </div>

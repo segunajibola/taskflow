@@ -273,6 +273,147 @@ async function run() {
     check(logs.error, 'user could write notification logs')
   })
 
+  await scenario('Checklists: owner-only, capped at 50, copied unticked to the next repeat, removed with their task', async () => {
+    const t = await A.client
+      .from('tasks')
+      .insert({ title: 'Plan trip', due_at: iso(5 * HOUR), repeat_rule: 'weekly' })
+      .select()
+      .single()
+    if (t.error) throw t.error
+    const items = await A.client
+      .from('subtasks')
+      .insert([
+        { task_id: t.data.id, title: 'Book flight', position: 0 },
+        { task_id: t.data.id, title: 'Book hotel', position: 1, is_done: true },
+      ], { defaultToNull: false })
+      .select()
+    if (items.error) throw items.error
+    check(items.data.every((s) => s.user_id === A.id), 'checklist owner not set from session')
+
+    const bRead = await B.client.from('subtasks').select('id').eq('task_id', t.data.id)
+    check(bRead.data?.length === 0, "B can see A's checklist")
+    const bAdd = await B.client.from('subtasks').insert({ task_id: t.data.id, title: 'sneaky' })
+    check(bAdd.error, "B added to A's checklist")
+    const bTick = await B.client.from('subtasks').update({ is_done: true }).eq('id', items.data[0]!.id).select()
+    check(!bTick.data?.length, "B ticked A's checklist item")
+    const blank = await A.client.from('subtasks').insert({ task_id: t.data.id, title: '   ' })
+    check(blank.error, 'blank checklist item accepted')
+
+    const many = Array.from({ length: 48 }, (_, i) => ({ task_id: t.data.id, title: `Step ${i}`, position: i + 2 }))
+    const fill = await A.client.from('subtasks').insert(many)
+    if (fill.error) throw fill.error
+    const over = await A.client.from('subtasks').insert({ task_id: t.data.id, title: 'One too many' })
+    check(over.error, 'a 51st checklist item was accepted')
+    await A.client.from('subtasks').delete().eq('task_id', t.data.id).like('title', 'Step %')
+
+    await A.client.from('tasks').update({ status: 'completed' }).eq('id', t.data.id)
+    const done = await A.client.from('tasks').select('next_task_id').eq('id', t.data.id).single()
+    check(done.data?.next_task_id, 'no next occurrence')
+    const next = await A.client.from('subtasks').select('title, is_done, position').eq('task_id', done.data.next_task_id).order('position')
+    check(next.data?.length === 2, `expected 2 copied items, got ${next.data?.length}`)
+    check(next.data.every((s) => !s.is_done), 'copied items are not unticked')
+    check(next.data[0]!.title === 'Book flight', 'copied items out of order')
+
+    await A.client.from('tasks').delete().eq('id', t.data.id)
+    const left = await admin.from('subtasks').select('id').eq('task_id', t.data.id)
+    check(left.data?.length === 0, 'checklist left behind after deleting its task')
+  })
+
+  await scenario('Offline sync: client-made ids work, and replaying a change that already landed is harmless', async () => {
+    const catId = crypto.randomUUID()
+    const taskId = crypto.randomUUID()
+    const c = await A.client.from('categories').insert({ id: catId, name: `Offline ${stamp}` })
+    if (c.error) throw c.error
+    const t = await A.client.from('tasks').insert({ id: taskId, title: 'Made offline', category_id: catId })
+    if (t.error) throw t.error
+    // The app replays a queued create whose reply was lost: same id again.
+    const replay = await A.client.from('tasks').insert({ id: taskId, title: 'Made offline', category_id: catId })
+    check(replay.error?.code === '23505' && replay.error.message.includes('_pkey'), 'replay was not reported as an existing row')
+    const nameClash = await A.client.from('categories').insert({ id: crypto.randomUUID(), name: `offline ${stamp}` })
+    check(nameClash.error?.code === '23505' && !nameClash.error.message.includes('_pkey'), 'name clash looks like a replay')
+    // Someone else can't claim an id that exists.
+    const steal = await B.client.from('tasks').insert({ id: taskId, title: 'mine now' })
+    check(steal.error, 'another user reused an existing task id')
+    const sub = crypto.randomUUID()
+    const s1 = await A.client.from('subtasks').insert({ id: sub, task_id: taskId, title: 'Step' })
+    if (s1.error) throw s1.error
+    const s2 = await A.client.from('subtasks').upsert({ id: sub, task_id: taskId, title: 'Step' }, { onConflict: 'id', ignoreDuplicates: true })
+    check(!s2.error, `replayed checklist item failed: ${s2.error?.message}`)
+  })
+
+  await scenario('Morning summary: user picks it, backend claims it once a day in their time zone with the right counts', async () => {
+    const lagosNow = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
+    const on = await B.client
+      .from('profiles')
+      .update({ daily_summary_enabled: true, daily_summary_time: lagosNow })
+      .eq('id', B.id)
+      .select()
+      .single()
+    if (on.error) throw on.error
+    check(on.data.daily_summary_enabled && on.data.daily_summary_time.startsWith(lagosNow), 'preference not saved')
+    const forged = await B.client.from('profiles').update({ daily_summary_last_sent: '2099-01-01' } as never).eq('id', B.id)
+    check(forged.error, 'user could set daily_summary_last_sent')
+    const userClaim = await B.client.rpc('claim_daily_summaries', { batch_size: 10 })
+    check(userClaim.error, 'a normal user could claim summaries')
+
+    const ins = await B.client.from('tasks').insert([
+      { title: 'Later today', due_at: iso(2 * 60_000) },
+      { title: 'Was due earlier', due_at: iso(-2 * HOUR) },
+      { title: 'Finished', due_at: iso(-HOUR), status: 'completed' },
+    ], { defaultToNull: false })
+    if (ins.error) throw ins.error
+
+    const first = await admin.rpc('claim_daily_summaries', { batch_size: 10, p_only_user: B.id })
+    if (first.error) throw first.error
+    check(first.data?.length === 1, `expected 1 summary, got ${first.data?.length}`)
+    const s = first.data[0]!
+    check(s.timezone === 'Africa/Lagos', 'wrong time zone')
+    check(s.overdue === 1, `overdue = ${s.overdue}`)
+    check(s.due_today === 1 && s.today_titles[0] === 'Later today', `today = ${s.due_today} ${JSON.stringify(s.today_titles)}`)
+
+    const second = await admin.rpc('claim_daily_summaries', { batch_size: 10, p_only_user: B.id })
+    check(second.data?.length === 0, 'summary claimed twice on the same day')
+
+    // Turned on long after the chosen time: no surprise "morning" summary.
+    await admin.from('profiles').update({ daily_summary_last_sent: null }).eq('id', B.id)
+    const [hh, mm] = lagosNow.split(':').map(Number) as [number, number]
+    const fourHoursAgo = `${String((hh + 20) % 24).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
+    await B.client.from('profiles').update({ daily_summary_time: fourHoursAgo }).eq('id', B.id)
+    const late = await admin.rpc('claim_daily_summaries', { batch_size: 10, p_only_user: B.id })
+    check(late.data?.length === 0, 'summary sent 4 hours after its time')
+
+    await B.client.from('profiles').update({ daily_summary_enabled: false }).eq('id', B.id)
+  })
+
+  await scenario('Notification buttons: Done completes (repeats continue), Snooze re-reminds in 10 min, scoped to the token user', async () => {
+    const userTry = await A.client.rpc('apply_notification_action', { p_user_id: A.id, p_task_id: crypto.randomUUID(), p_action: 'done' })
+    check(userTry.error, 'a normal user could call the notification action')
+
+    const t = await A.client.from('tasks').insert({ title: 'Take meds', due_at: iso(HOUR), repeat_rule: 'daily' }).select().single()
+    if (t.error) throw t.error
+    const wrongUser = await admin.rpc('apply_notification_action', { p_user_id: B.id, p_task_id: t.data.id, p_action: 'done' })
+    check(wrongUser.data === 'not_found', `token for another user acted on the task (${wrongUser.data})`)
+
+    const snooze = await admin.rpc('apply_notification_action', { p_user_id: A.id, p_task_id: t.data.id, p_action: 'snooze' })
+    if (snooze.error) throw snooze.error
+    check(snooze.data === 'snoozed', `snooze returned ${snooze.data}`)
+    const rems = await admin.from('reminders').select('remind_at, sent_at, is_active').eq('task_id', t.data.id)
+    const ahead = (rems.data ?? []).map((r) => new Date(r.remind_at).getTime() - Date.now())
+    check(rems.data?.length === 1 && rems.data[0]!.is_active && rems.data[0]!.sent_at === null, 'snooze reminder missing')
+    check(ahead[0]! > 8 * 60_000 && ahead[0]! <= 10 * 60_000, `snooze is ${Math.round(ahead[0]! / 60_000)} min ahead`)
+
+    const done = await admin.rpc('apply_notification_action', { p_user_id: A.id, p_task_id: t.data.id, p_action: 'done' })
+    check(done.data === 'done', `done returned ${done.data}`)
+    const after = await A.client.from('tasks').select('status, completed_at, next_task_id').eq('id', t.data.id).single()
+    check(after.data?.status === 'completed' && after.data.completed_at, 'task not completed')
+    check(after.data.next_task_id, 'repeating task did not continue')
+
+    const twice = await admin.rpc('apply_notification_action', { p_user_id: A.id, p_task_id: t.data.id, p_action: 'done' })
+    check(twice.data === 'not_pending', `second tap returned ${twice.data}`)
+    const bad = await admin.rpc('apply_notification_action', { p_user_id: A.id, p_task_id: after.data.next_task_id, p_action: 'explode' })
+    check(bad.error, 'unknown action accepted')
+  })
+
   await scenario('Notification preference: users can toggle it; profile columns stay protected', async () => {
     const off = await A.client.from('profiles').update({ notifications_enabled: false }).eq('id', A.id).select().single()
     if (off.error) throw off.error

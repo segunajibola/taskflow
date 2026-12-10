@@ -66,7 +66,9 @@ class Page {
       } else if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
         const e = msg.params.entry
         // Ignore the browser's own noise unrelated to the app.
-        if (!/favicon|chrome-extension/.test(e.url ?? '')) problems.push(`log: ${e.text} ${e.url ?? ''}`)
+        // ...and failed requests while the test deliberately switches the network off.
+        if (!/favicon|chrome-extension/.test(e.url ?? '') && !/ERR_INTERNET_DISCONNECTED/.test(e.text ?? ''))
+          problems.push(`log: ${e.text} ${e.url ?? ''}`)
       }
     })
   }
@@ -106,6 +108,11 @@ class Page {
     await this.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile })
   }
   text = (selector: string) => this.eval<string>(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? ''`)
+  /** Press Enter in an element (React listens to the native keydown). */
+  enter = (selector: string) =>
+    this.eval(`document.querySelector(${JSON.stringify(selector)}).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
+  offline = (on: boolean) =>
+    this.send('Network.emulateNetworkConditions', { offline: on, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
   click = (expression: string) => this.eval(`(${expression}).click()`)
   /** Set a React-controlled input's value like a user typing. */
   type = (selector: string, value: string) =>
@@ -259,6 +266,104 @@ async function main() {
     if (data?.status !== 'completed' || !data.completed_at) throw new Error('completion not saved')
   })
 
+  const QUICK = 'input[aria-label="Quick add a task"]'
+  const quickSubmit = `document.querySelector('${QUICK}').form.querySelector('button[type=submit]')`
+  const lagos = (iso: string) => {
+    const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    return f.format(new Date(iso)).replace(',', '')
+  }
+  const lagosDay = (msFromNow: number) => lagos(new Date(Date.now() + msFromNow).toISOString()).slice(0, 10)
+
+  await step('Quick add understands date, time, repeat, category and priority', async () => {
+    await page.waitFor(`document.querySelector('${QUICK}')`, 'quick add box')
+    await page.type(QUICK, 'Water plants tomorrow 7am every week #home !high')
+    await page.waitFor(
+      `(() => { const f = document.querySelector('${QUICK}').form.innerText; return f.includes('Tomorrow') && f.includes('07:00') && f.includes('Home') && f.includes('High') })()`,
+      'understood chips',
+    )
+    await page.screenshot('04a-quick-add-mobile')
+    await page.click(quickSubmit)
+    await page.waitFor(`document.body.innerText.includes('Task added')`, 'added toast')
+    await page.waitFor(`document.querySelector('${QUICK}').value === ''`, 'box cleared')
+    let row: { title: string; due_at: string | null; repeat_rule: string | null; priority: string; category_id: string | null } | null = null
+    for (let i = 0; i < 20 && !row; i++) {
+      const r = await admin.from('tasks').select('title, due_at, repeat_rule, priority, category_id').eq('user_id', userId).eq('title', 'Water plants').maybeSingle()
+      row = r.data
+      if (!row) await sleep(300)
+    }
+    if (!row) throw new Error('quick-added task not saved')
+    const { data: home } = await admin.from('categories').select('id').eq('user_id', userId).eq('name', 'Home').single()
+    if (row.repeat_rule !== 'weekly' || row.priority !== 'high' || row.category_id !== home?.id) throw new Error(`saved wrongly: ${JSON.stringify(row)}`)
+    if (lagos(row.due_at!) !== `${lagosDay(24 * 3_600_000)} 07:00`) throw new Error(`due ${lagos(row.due_at!)}`)
+  })
+
+  await step('Checklist: add steps, tick one, progress shows on the card', async () => {
+    await page.click(byText('main button', 'Water plants'))
+    await page.waitFor(`document.querySelector('[role=dialog] input[aria-label="New checklist item"]')`, 'checklist in details')
+    const NEW = '[role=dialog] input[aria-label="New checklist item"]'
+    await page.type(NEW, 'Buy compost')
+    await page.enter(NEW)
+    await page.waitFor(`document.querySelector('[role=dialog] [role=checkbox][aria-label="Buy compost"]')`, 'first step')
+    await page.type(NEW, 'Repot the fern')
+    await page.enter(NEW)
+    await page.waitFor(`document.querySelector('[role=dialog] [role=checkbox][aria-label="Repot the fern"]')`, 'second step')
+    await page.click(`document.querySelector('[role=dialog] [role=checkbox][aria-label="Buy compost"]')`)
+    await page.waitFor(`document.querySelector('[role=dialog]').innerText.includes('1/2 done')`, 'progress 1/2')
+    await page.screenshot('04b-checklist-mobile')
+    let ok = false
+    for (let i = 0; i < 20 && !ok; i++) {
+      const { data } = await admin.from('subtasks').select('title, is_done').eq('user_id', userId).order('position')
+      ok = data?.length === 2 && data[0]!.title === 'Buy compost' && data[0]!.is_done && !data[1]!.is_done
+      if (!ok) await sleep(300)
+    }
+    if (!ok) throw new Error('checklist not saved')
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await page.waitFor(`!document.querySelector('[role=dialog]')`, 'dialog closes')
+    await page.waitFor(byText('main li', 'Water plants') + `?.innerText.includes('1/2')`, 'card shows 1/2')
+  })
+
+  await step('Offline: changes are kept (even after a reload) and sync when back online', async () => {
+    await page.send('Network.enable')
+    try {
+      await offlineScenario()
+    } finally {
+      // Never leave the rest of the test without a network.
+      await page.offline(false)
+    }
+  })
+
+  async function offlineScenario() {
+    await page.offline(true)
+    await page.waitFor(`document.body.innerText.includes("You're offline")`, 'offline banner')
+    await page.type(QUICK, 'Offline errand tomorrow')
+    await page.click(quickSubmit)
+    await page.waitFor(byText('main button', 'Offline errand'), 'offline task listed')
+    await page.click(`document.querySelector('[role=checkbox][aria-label*="Call mum"]')`)
+    await page.waitFor(`document.body.innerText.includes('2 changes saved on this device')`, 'pending count')
+    await page.screenshot('04c-offline-mobile')
+    const early = await admin.from('tasks').select('id').eq('user_id', userId).eq('title', 'Offline errand')
+    if (early.data?.length) throw new Error('reached the server while offline')
+
+    // Reopen the app with no connection: the change is still there.
+    await page.send('Page.reload')
+    await sleep(500)
+    await page.waitFor(byText('main button', 'Offline errand'), 'offline task survives reload')
+    await page.waitFor(`document.body.innerText.includes('2 changes saved on this device')`, 'queue survives reload')
+
+    await page.offline(false)
+    let synced = false
+    for (let i = 0; i < 40 && !synced; i++) {
+      const t = await admin.from('tasks').select('id').eq('user_id', userId).eq('title', 'Offline errand')
+      const c = await admin.from('tasks').select('status').eq('user_id', userId).eq('title', 'Call mum').single()
+      synced = t.data?.length === 1 && c.data?.status === 'completed'
+      if (!synced) await sleep(500)
+    }
+    if (!synced) throw new Error('offline changes did not sync')
+    await page.waitFor(`!document.body.innerText.includes('saved on this device') && !document.body.innerText.includes('Syncing')`, 'banner clears')
+    const left = await page.eval<number>(`Object.keys(localStorage).filter(k => k.startsWith('taskflow-outbox:')).length`)
+    if (left) throw new Error('queue not emptied after sync')
+  }
+
   await step('Task details open and show actions', async () => {
     await page.click(byText('main button', 'Renew car insurance'))
     await page.waitFor(`document.querySelector('[role=dialog]')?.innerText.includes('Reschedule')`, 'details dialog')
@@ -299,7 +404,7 @@ async function main() {
     await page.waitFor(`document.querySelector('#fullName')?.value === 'Ada Lovelace'`, 'profile loaded')
     await page.waitFor(`document.body.innerText.includes('Home') && document.body.innerText.includes('tasks')`, 'categories loaded')
     const body = (await page.text('main')).toLowerCase()
-    for (const s of ['Reminder notifications', 'Your devices', 'Work', 'Home', 'Appearance']) {
+    for (const s of ['Reminder notifications', 'Morning summary', 'Your devices', 'Work', 'Home', 'Appearance']) {
       if (!body.includes(s.toLowerCase())) throw new Error(`missing "${s}"`)
     }
     await page.screenshot('10-settings-mobile')
@@ -338,7 +443,9 @@ async function main() {
     await page.waitFor(byText('button', 'Log out'), 'logout button')
     await page.click(byText('button', 'Log out'))
     await page.waitFor(`location.pathname === '/login'`, 'back at login')
-    const leftovers = await page.eval<number>(`Object.keys(localStorage).filter(k => k.startsWith('taskflow-cache:') || k === 'taskflow-auth').length`)
+    const leftovers = await page.eval<number>(
+      `Object.keys(localStorage).filter(k => k.startsWith('taskflow-cache:') || k.startsWith('taskflow-outbox:') || k === 'taskflow-auth').length`,
+    )
     if (leftovers > 0) throw new Error('user data left in storage after logout')
   })
 

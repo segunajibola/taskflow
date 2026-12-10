@@ -1,52 +1,79 @@
 import { getSupabase } from '@/lib/supabase'
-import type { Database } from '@/types/database'
-import type { TaskWithReminders, TaskStatus } from '@/types/task'
-
-type TaskInsert = Database['public']['Tables']['tasks']['Insert']
-type TaskUpdate = Database['public']['Tables']['tasks']['Update']
-
-export type TaskFields = Pick<
-  TaskInsert,
-  'title' | 'description' | 'priority' | 'category_id' | 'due_at' | 'repeat_rule'
->
+import { normaliseTask, type EditableTaskFields, type NewSubtask, type NewTaskFields } from '@/lib/task-ops'
+import type { TaskStatus, TaskWithReminders } from '@/types/task'
 
 /** Personal-scale cap; the app loads all of a user's tasks and derives views locally. */
 const MAX_TASKS = 5000
 
+/** The row already exists (an earlier attempt succeeded but its reply was lost). */
+export const isDuplicateId = (error: { code?: string; message?: string } | null) =>
+  error?.code === '23505' && !!error.message?.includes('_pkey')
+const isMissingReference = (error: { code?: string } | null) => error?.code === '23503'
+
+/** Reminders that are still in the future (a change synced late must not fire stale reminders). */
+const futureOnly = (times: string[]) => times.filter((t) => new Date(t).getTime() > Date.now())
+
 export const tasksService = {
-  /** All of the signed-in user's tasks with their reminders (RLS limits rows to theirs). */
+  /** All of the signed-in user's tasks with reminders and checklists (RLS limits rows to theirs). */
   async listAll(): Promise<TaskWithReminders[]> {
     const { data, error } = await getSupabase()
       .from('tasks')
-      .select('*, reminders(*)')
+      .select('*, reminders(*), subtasks(*)')
       .order('created_at', { ascending: false })
       .limit(MAX_TASKS)
     if (error) throw error
-    return data
+    return data.map(normaliseTask)
   },
 
-  /** user_id is filled in by the database from the session. */
-  async create(fields: TaskFields, reminderTimes: string[]): Promise<TaskWithReminders> {
+  /**
+   * Create a task with a client-made id. Safe to repeat: if an earlier
+   * attempt already created it (the reply was lost), that's treated as done.
+   * user_id is filled in by the database from the session.
+   */
+  async create(task: NewTaskFields, reminderTimes: string[], subtasks: Omit<NewSubtask, 'task_id'>[]): Promise<void> {
     const supabase = getSupabase()
-    const { data, error } = await supabase.from('tasks').insert(fields).select('*').single()
-    if (error) throw error
-    const reminders = await this.replaceReminders(data.id, reminderTimes)
-    return { ...data, reminders }
+    let { error } = await supabase.from('tasks').insert(task)
+    // Its category was deleted (or never synced): keep the task, uncategorised.
+    if (isMissingReference(error) && task.category_id) {
+      ;({ error } = await supabase.from('tasks').insert({ ...task, category_id: null }))
+    }
+    if (error && !isDuplicateId(error)) throw error
+    await this.replaceReminders(task.id, futureOnly(reminderTimes))
+    if (subtasks.length) {
+      const { error: subError } = await supabase
+        .from('subtasks')
+        .upsert(subtasks.map((s) => ({ ...s, task_id: task.id })), { onConflict: 'id', ignoreDuplicates: true })
+      if (subError) throw subError
+    }
   },
 
   /** Re-create a deleted task exactly (used by "Undo"). */
   async restore(task: TaskWithReminders): Promise<void> {
-    const { reminders, ...row } = task
-    const { error } = await getSupabase().from('tasks').insert(row)
-    if (error) throw error
-    const future = reminders.filter((r) => r.is_active && !r.sent_at && new Date(r.remind_at) > new Date())
-    await this.replaceReminders(task.id, future.map((r) => r.remind_at))
+    const { reminders, subtasks, ...row } = task
+    const supabase = getSupabase()
+    const { error } = await supabase.from('tasks').insert(row)
+    if (error && !isDuplicateId(error)) throw error
+    const future = reminders.filter((r) => r.is_active && !r.sent_at)
+    await this.replaceReminders(task.id, futureOnly(future.map((r) => r.remind_at)))
+    if (subtasks.length) {
+      const { error: subError } = await supabase
+        .from('subtasks')
+        .upsert(
+          subtasks.map(({ id, task_id, title, position, is_done }) => ({ id, task_id, title, position, is_done })),
+          { onConflict: 'id', ignoreDuplicates: true },
+        )
+      if (subError) throw subError
+    }
   },
 
-  async update(id: string, fields: TaskUpdate, reminderTimes?: string[]): Promise<void> {
-    const { error } = await getSupabase().from('tasks').update(fields).eq('id', id)
+  async update(id: string, fields: EditableTaskFields, reminderTimes?: string[]): Promise<void> {
+    const supabase = getSupabase()
+    let { error } = await supabase.from('tasks').update(fields).eq('id', id)
+    if (isMissingReference(error) && fields.category_id) {
+      ;({ error } = await supabase.from('tasks').update({ ...fields, category_id: null }).eq('id', id))
+    }
     if (error) throw error
-    if (reminderTimes) await this.replaceReminders(id, reminderTimes)
+    if (reminderTimes) await this.replaceReminders(id, futureOnly(reminderTimes))
   },
 
   /**
@@ -59,7 +86,7 @@ export const tasksService = {
   },
 
   async remove(id: string): Promise<void> {
-    // Reminders are removed by the database (ON DELETE CASCADE).
+    // Reminders and checklist items are removed by the database (ON DELETE CASCADE).
     const { error } = await getSupabase().from('tasks').delete().eq('id', id)
     if (error) throw error
   },
@@ -68,7 +95,7 @@ export const tasksService = {
    * Make the task's upcoming reminders exactly `times`. Reminders that were
    * already sent stay as history.
    */
-  async replaceReminders(taskId: string, times: string[]) {
+  async replaceReminders(taskId: string, times: string[]): Promise<void> {
     const supabase = getSupabase()
     const { error: delError } = await supabase
       .from('reminders')
@@ -77,15 +104,30 @@ export const tasksService = {
       .is('sent_at', null)
     if (delError) throw delError
     const unique = [...new Set(times.map((t) => new Date(t).toISOString()))]
-    if (unique.length === 0) return []
-    const { data, error } = await supabase
+    if (unique.length === 0) return
+    const { error } = await supabase
       .from('reminders')
       .upsert(
         unique.map((remind_at) => ({ task_id: taskId, remind_at, is_active: true })),
         { onConflict: 'task_id,remind_at', ignoreDuplicates: true },
       )
-      .select('*')
     if (error) throw error
-    return data
+  },
+}
+
+export const subtasksService = {
+  async create(s: NewSubtask): Promise<void> {
+    const { error } = await getSupabase().from('subtasks').insert(s)
+    if (error && !isDuplicateId(error)) throw error
+  },
+
+  async update(id: string, patch: { title?: string; is_done?: boolean }): Promise<void> {
+    const { error } = await getSupabase().from('subtasks').update(patch).eq('id', id)
+    if (error) throw error
+  },
+
+  async remove(id: string): Promise<void> {
+    const { error } = await getSupabase().from('subtasks').delete().eq('id', id)
+    if (error) throw error
   },
 }

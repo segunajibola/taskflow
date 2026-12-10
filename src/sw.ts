@@ -3,10 +3,18 @@
 // 1. Caches the app shell so the app opens offline.
 // 2. Receives push notifications sent by the backend (Edge Function).
 // 3. Opens/focuses the app when a notification is tapped.
+// 4. Handles the "Done" / "Snooze" buttons on reminders without opening the app.
 
 import { clientsClaim } from 'workbox-core'
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
+
+// Vite replaces these at build time (same values as the app's .env).
+declare global {
+  interface ImportMeta {
+    readonly env: { readonly VITE_SUPABASE_URL?: string; readonly VITE_SUPABASE_ANON_KEY?: string }
+  }
+}
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ url: string; revision: string | null } | string>
@@ -31,12 +39,27 @@ self.addEventListener('message', (event) => {
 clientsClaim()
 
 // --- Push notifications ------------------------------------------------
+type ActionName = 'done' | 'snooze'
+
 interface PushPayload {
   title: string
   body?: string
   url?: string
   tag?: string
+  actions?: ActionName[]
+  /** signed by the server; lets the buttons act on this one task */
+  actionToken?: string
 }
+
+interface NotificationData {
+  url: string
+  actionToken?: string
+}
+
+const ACTION_TITLES: Record<ActionName, string> = { done: 'Done', snooze: 'Snooze 10 min' }
+
+// Not in TypeScript's built-in types yet, but supported by Chrome/Edge/Android.
+type NotificationOptionsWithActions = NotificationOptions & { actions?: { action: string; title: string }[] }
 
 self.addEventListener('push', (event) => {
   let payload: PushPayload = { title: 'Taskflow', body: 'You have a reminder.' }
@@ -46,20 +69,60 @@ self.addEventListener('push', (event) => {
     if (event.data) payload.body = event.data.text()
   }
 
-  event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
+  const data: NotificationData = { url: payload.url ?? '/', actionToken: payload.actionToken }
+  const options: NotificationOptionsWithActions = {
+    body: payload.body,
+    icon: '/pwa-192x192.png',
+    badge: '/pwa-192x192.png',
+    // Same tag = replaces an older notification instead of stacking.
+    tag: payload.tag,
+    data,
+  }
+  if (payload.actionToken && payload.actions?.length) {
+    options.actions = payload.actions
+      .filter((a): a is ActionName => a in ACTION_TITLES)
+      .map((a) => ({ action: a, title: ACTION_TITLES[a] }))
+  }
+  event.waitUntil(self.registration.showNotification(payload.title, options))
+})
+
+/** Tell open copies of the app to reload their task list. */
+async function notifyApp() {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  for (const client of windows) client.postMessage({ type: 'TASKS_CHANGED' })
+}
+
+async function runAction(action: ActionName, notification: Notification) {
+  const data = notification.data as NotificationData | null
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+  try {
+    if (!data?.actionToken || !supabaseUrl) throw new Error('missing token')
+    const res = await fetch(`${supabaseUrl.replace(/\/$/, '')}/functions/v1/notification-action`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(anonKey ? { apikey: anonKey } : {}) },
+      body: JSON.stringify({ token: data.actionToken, action }),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    await notifyApp()
+  } catch {
+    // Offline or expired: put the reminder back with a hint, so it isn't lost.
+    await self.registration.showNotification(notification.title, {
+      body: action === 'done' ? "Couldn't mark it done. Tap to open Taskflow." : "Couldn't snooze it. Tap to open Taskflow.",
       icon: '/pwa-192x192.png',
       badge: '/pwa-192x192.png',
-      // Same tag = replaces an older notification instead of stacking.
-      tag: payload.tag,
-      data: { url: payload.url ?? '/' },
-    }),
-  )
-})
+      tag: notification.tag || undefined,
+      data: { url: data?.url ?? '/' } satisfies NotificationData,
+    })
+  }
+}
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+  if (event.action === 'done' || event.action === 'snooze') {
+    event.waitUntil(runAction(event.action, event.notification))
+    return
+  }
   const target = new URL(
     (event.notification.data as { url?: string } | null)?.url ?? '/',
     self.location.origin,

@@ -1,5 +1,6 @@
 import { getSupabase } from '@/lib/supabase'
 import type { Category } from '@/types/task'
+import { isDuplicateId } from './tasks.service'
 
 export const categoriesService = {
   async list(): Promise<Category[]> {
@@ -11,14 +12,13 @@ export const categoriesService = {
     return data
   },
 
-  async create(name: string): Promise<Category> {
-    const { data, error } = await getSupabase()
-      .from('categories')
-      .insert({ name: name.trim() })
-      .select('*')
-      .single()
-    if (error) throw error
-    return data
+  /**
+   * Create with a client-made id (so tasks can refer to it before it syncs).
+   * A repeat of an earlier attempt that already succeeded counts as done.
+   */
+  async create(id: string, name: string): Promise<void> {
+    const { error } = await getSupabase().from('categories').insert({ id, name: name.trim() })
+    if (error && !isDuplicateId(error)) throw error
   },
 
   async rename(id: string, name: string): Promise<void> {

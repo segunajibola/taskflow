@@ -7,9 +7,27 @@ tested end to end in a real (headless) browser.
 
 **Bottom line:** everything works except push notifications. The push code is
 written and the database side of it is tested, but nothing can be delivered
-until you set one private key and deploy two functions. The Supabase CLI
+until you set one private key and deploy three functions. The Supabase CLI
 refuses to deploy for an AI agent without a person confirming, so that's your
 job. It takes about 10 minutes; see section G.
+
+---
+
+## Update: enhancements 1–5 (10 Dec 2026, later the same day)
+
+| # | Feature | Where | Verified |
+|---|---|---|---|
+| 1 | **"Done" and "Snooze 10 min" buttons on reminder notifications.** Tapping one acts on the task without opening the app. | `src/sw.ts`, `supabase/functions/notification-action/`, `apply_notification_action()` | Database logic tested live; token signing unit-tested. **Delivery not tested** (needs deploy + phone). Android/Chrome/Edge show the buttons; iPhone shows notifications without buttons. |
+| 2 | **Quick add**: type "Pay rent every month on the 1st at 9am #bills !high". Chips show what was understood; tap × on a chip to keep those words in the title. The sliders button opens the full form, pre-filled. | `src/utils/quick-add.ts`, `QuickAdd.tsx` (Home and All tasks) | 10 unit tests; browser test |
+| 3 | **Working offline**: add, edit, complete, delete, checklists and new categories all work offline. Changes are saved on the device, survive closing the app, and sync in order when the connection returns. A banner shows how many are waiting. | `src/lib/outbox.ts`, `src/lib/task-ops.ts`, `src/services/sync.service.ts` | 9 unit tests; browser test goes offline, makes changes, reloads with no connection, reconnects and checks the database |
+| 4 | **Checklists (subtasks)** inside tasks: add, tick, rename (tap the text), remove; up to 50 per task. Cards show "2/5". Repeating tasks copy the checklist, unticked. | `subtasks` table, `Checklist.tsx`, task form (new tasks) | Live database tests; browser test |
+| 5 | **Morning summary**: one notification at a time you choose: "4 tasks today, 1 overdue" with the first few titles. Settings → Notifications. Skipped on days with nothing due or overdue. | `claim_daily_summaries()`, `send-reminders` | Database logic tested live. **Delivery not tested** (needs deploy). |
+
+**Bug found and fixed while testing:** the offline copy of your tasks was never being saved (the code existed but was never switched on), so "view tasks offline" from the original build didn't actually work. It does now, and the browser test checks it.
+
+**Database:** one new migration, `20261210000006_subtasks_summary_actions.sql` (additive: new `subtasks` table with RLS, three profile columns, a `kind` column on `notification_logs`, two backend-only functions). Applied to your project; no existing data changed.
+
+**Rules:** new conflicts are handled as follows. A change the server rejects while syncing (for example, editing a task that was deleted on another device) is dropped and you're told with a message. If its category no longer exists, a task is kept without the category. Logging out first tries to send unsynced changes. If you're offline, Settings warns that they'll be lost.
 
 ---
 
@@ -201,11 +219,11 @@ All of these are applied to your project. Every one only adds things; no data wa
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | TypeScript (`npm run typecheck`, strict)                              | ✅ 0 errors                                                                                                                                                                                                                                                                                                                        |
 | Lint (`npm run lint`, oxlint, the project's ESLint-compatible linter) | ✅ 0 warnings, 0 errors                                                                                                                                                                                                                                                                                                            |
-| Unit tests (`npm test`)                                               | ✅ **69/69** pass: validation, errors, route rules, time zones and daylight saving, grouping, search, filter, sort, statistics, reschedule, reminders                                                                                                                                                                              |
+| Unit tests (`npm test`)                                               | ✅ **95/95** pass: validation, errors, route rules, time zones and daylight saving, grouping, search, filter, sort, statistics, reschedule, reminders, quick add, offline sync, notification tokens                                                                                                                                |
 | Production build (`npm run build`)                                    | ✅ Builds; the service worker caches 35 files                                                                                                                                                                                                                                                                                      |
 | Live auth (`npm run test:auth`)                                       | ✅ **11/11**. One step was a partial skip: the reset email wasn't sent because of Supabase's email limit.                                                                                                                                                                                                                          |
-| Live tasks and database security (`npm run test:tasks`)               | ✅ **12/12**: user isolation, ownership, completion rules, reminder protection, repeating tasks, repeat rules, cascades, devices, duplicate-free claiming, permissions                                                                                                                                                             |
-| Browser test (`npm run test:ui`, headless Chrome, phone and desktop)  | ✅ **14/14**, 0 console errors, passed twice in a row. Covers login redirect, validation, dashboard, adding a task through the form, completing with Undo, details, search and filters, calendar month/week/day, progress, settings, dark mode, desktop sidebar, PWA manifest and service worker, and logout clearing stored data. |
+| Live tasks and database security (`npm run test:tasks`)               | ✅ **16/16**: user isolation, ownership, completion rules, reminder protection, repeating tasks, repeat rules, cascades, devices, duplicate-free claiming, permissions, checklists, offline replays, morning summary, notification buttons                                                                                          |
+| Browser test (`npm run test:ui`, headless Chrome, phone and desktop)  | ✅ **17/17**, 0 console errors. Covers login redirect, validation, dashboard, adding a task through the form, completing with Undo, quick add, checklist, offline changes + reload + sync, details, search and filters, calendar month/week/day, progress, settings, dark mode, desktop sidebar, PWA manifest and service worker, and logout clearing stored data. |
 | Push delivery, Edge Function runtime, real phones, email arrival      | ⚠️ **Not tested.** See B.                                                                                                                                                                                                                                                                                                          |
 
 The screenshots from the browser test are in `ui-screenshots/`.
@@ -229,7 +247,7 @@ The screenshots from the browser test are in `ui-screenshots/`.
    npx supabase secrets set --project-ref eotmxkzenrkmampdcgfg --env-file fn-secrets.env
    ```
 
-3. **Deploy the functions** (also from the `taskflow` folder):
+3. **Deploy the functions** (also from the `taskflow` folder). This deploys all three: `send-reminders`, `send-test-notification` and `notification-action`:
 
    ```
    npx supabase functions deploy --project-ref eotmxkzenrkmampdcgfg --use-api
@@ -247,7 +265,9 @@ The screenshots from the browser test are in `ui-screenshots/`.
    - Open the deployed app. On iPhone, add it to the Home Screen first and open it from there.
    - Go to Settings → Notifications → **Turn on**, then **Send test**.
    - Create a task due in 5 minutes with a reminder "At time of task", lock the phone and wait. The reminder should arrive within about a minute of its time.
-   - Delivery logs are in the `notification_logs` table.
+   - When it arrives, try **Snooze 10 min** (it should come back 10 minutes later), then **Done** (the task should show as completed when you open the app).
+   - Settings → Notifications → **Morning summary**: turn it on and set the time a couple of minutes ahead. It arrives within a minute of that time if you have tasks due today or overdue.
+   - Delivery logs are in the `notification_logs` table (`kind` = `reminder` or `daily_summary`).
 
 8. **Changes I made to your `.env.local`:**
    - `SUPABASE_DB_URL` now uses the session-pooler address. Your original line is kept as a comment; the direct `db.…` address is IPv6-only and failed from your network.
@@ -262,6 +282,6 @@ The screenshots from the browser test are in `ui-screenshots/`.
 2. **Test on real devices**, an iPhone and an Android phone: installing, notification permission, the layout around the notch and home bar, and the date and time pickers.
 3. **Set up SMTP** and run `npm run test:auth` again, so the password-reset email itself is verified.
 4. **Deploy to Vercel** and run `npm run test:ui` against a local build after every change. It catches regressions in about a minute.
-5. Then, nice-to-haves: a queue for changes made offline; a home-screen badge for overdue count; reordering tasks by dragging; a "smart" monthly repeat for dates near the end of the month.
+5. Then, nice-to-haves: a home-screen badge for overdue count; reordering tasks (and checklist items) by dragging; a "smart" monthly repeat for dates near the end of the month; choosing the snooze length.
 
 **How to run everything:** `npm run dev` starts the app. `npm test && npm run test:auth && npm run test:tasks && npm run build && npm run test:ui` runs the full check.

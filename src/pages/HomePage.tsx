@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { InstallBanner } from '@/components/dashboard/InstallBanner'
 import { SummaryCards } from '@/components/dashboard/SummaryCards'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { QuickAdd } from '@/components/tasks/QuickAdd'
 import { TaskList, TaskListSkeleton, TaskSection } from '@/components/tasks/TaskList'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -73,6 +74,8 @@ export default function HomePage() {
           </Button>
         }
       />
+
+      <QuickAdd />
 
       <InstallBanner />
 

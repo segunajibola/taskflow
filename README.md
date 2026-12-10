@@ -26,7 +26,7 @@ npm run dev                  # http://localhost:5173
 | `npm run preview` | Serve the production build locally (best way to test install/offline) |
 | `npm run typecheck` | Type-check only |
 | `npm run lint` | Lint with oxlint |
-| `npm test` | Offline unit tests (validation, errors, route rules) |
+| `npm test` | Unit tests that need no network (validation, errors, route rules, quick add, offline sync, notification tokens) |
 | `npm run test:auth` | Auth + profile tests against your Supabase project (see `.env.example`) |
 | `npm run db:push` | Dry-run of `supabase/migrations` against your project (needs `SUPABASE_DB_URL` in `.env.local`) |
 | `npm run db:push -- --apply` | Actually apply the migrations |

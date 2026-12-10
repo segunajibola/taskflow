@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { PageHeader } from '@/components/layout/PageHeader'
+import { QuickAdd } from '@/components/tasks/QuickAdd'
 import { TaskList, TaskListSkeleton } from '@/components/tasks/TaskList'
 import { PRIORITY_META } from '@/components/tasks/task-meta'
 import { Button } from '@/components/ui/button'
@@ -98,6 +99,8 @@ export default function TasksPage() {
           </Button>
         }
       />
+
+      <QuickAdd />
 
       <div className="flex flex-col gap-3">
         <div className="relative">

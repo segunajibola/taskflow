@@ -57,9 +57,16 @@ function isNetworkError(e: ErrorLike): boolean {
     e.name === 'AuthRetryableFetchError' ||
     (e.name === 'TypeError' && message.includes('fetch')) ||
     message.includes('failed to fetch') ||
+    message.includes('fetch failed') || // Node's wording
     message.includes('network request failed') ||
+    message.includes('networkerror') || // Firefox's wording
     message.includes('load failed') // Safari's wording
   )
+}
+
+/** true when the request never reached the server (offline, DNS, dropped connection). */
+export function isNetworkFailure(error: unknown): boolean {
+  return isNetworkError(asErrorLike(error))
 }
 
 export function toFriendlyError(error: unknown): FriendlyError {

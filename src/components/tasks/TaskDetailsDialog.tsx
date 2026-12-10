@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils'
 import type { RepeatRule, TaskWithReminders } from '@/types/task'
 import { dayKey, formatDayKey, formatDue, formatTime } from '@/utils/dates'
 import { getDisplayStatus } from '@/utils/task-status'
+import { Checklist } from './Checklist'
 import { RescheduleMenu } from './RescheduleMenu'
 import { PRIORITY_META, REPEAT_LABELS } from './task-meta'
 
@@ -118,6 +119,8 @@ function Details({
             </Row>
           )}
         </dl>
+
+        <Checklist task={task} readOnly={status === 'archived'} />
 
         <div>
           <h3 className="mb-2 flex items-center gap-1.5 text-sm font-medium">

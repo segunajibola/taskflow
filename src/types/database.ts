@@ -21,14 +21,14 @@ export type Database = {
                   ]
                 },"notification_logs": {
                   Row: {
-                    "error": string | null,"id": string,"reminder_id": string | null,"sent_at": string,"status": Database["public"]['Enums']["notification_status"],"user_id": string
+                    "error": string | null,"id": string,"kind": string,"reminder_id": string | null,"sent_at": string,"status": Database["public"]['Enums']["notification_status"],"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "error"?: string | null,"id"?: string,"reminder_id"?: string | null,"sent_at"?: string,"status": Database["public"]['Enums']["notification_status"],"user_id": string
+                    "error"?: string | null,"id"?: string,"kind"?: string,"reminder_id"?: string | null,"sent_at"?: string,"status": Database["public"]['Enums']["notification_status"],"user_id": string
                   }
                   Update: {
-                    "error"?: string | null,"id"?: string,"reminder_id"?: string | null,"sent_at"?: string,"status"?: Database["public"]['Enums']["notification_status"],"user_id"?: string
+                    "error"?: string | null,"id"?: string,"kind"?: string,"reminder_id"?: string | null,"sent_at"?: string,"status"?: Database["public"]['Enums']["notification_status"],"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -41,14 +41,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"full_name": string | null,"id": string,"notifications_enabled": boolean,"timezone": string
+                    "created_at": string,"daily_summary_enabled": boolean,"daily_summary_last_sent": string | null,"daily_summary_time": string,"full_name": string | null,"id": string,"notifications_enabled": boolean,"timezone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"full_name"?: string | null,"id": string,"notifications_enabled"?: boolean,"timezone"?: string
+                    "created_at"?: string,"daily_summary_enabled"?: boolean,"daily_summary_last_sent"?: string | null,"daily_summary_time"?: string,"full_name"?: string | null,"id": string,"notifications_enabled"?: boolean,"timezone"?: string
                   }
                   Update: {
-                    "created_at"?: string,"full_name"?: string | null,"id"?: string,"notifications_enabled"?: boolean,"timezone"?: string
+                    "created_at"?: string,"daily_summary_enabled"?: boolean,"daily_summary_last_sent"?: string | null,"daily_summary_time"?: string,"full_name"?: string | null,"id"?: string,"notifications_enabled"?: boolean,"timezone"?: string
                   }
                   Relationships: [
                     
@@ -87,6 +87,26 @@ isOneToOne: false
       referencedColumns: ["id","user_id"]
     }
                   ]
+                },"subtasks": {
+                  Row: {
+                    "created_at": string,"id": string,"is_done": boolean,"position": number,"task_id": string,"title": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"is_done"?: boolean,"position"?: number,"task_id": string,"title": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"is_done"?: boolean,"position"?: number,"task_id"?: string,"title"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "subtasks_task_id_user_id_fkey"
+      columns: ["task_id","user_id"]
+isOneToOne: false
+      referencedRelation: "tasks"
+      referencedColumns: ["id","user_id"]
+    }
+                  ]
                 },"tasks": {
                   Row: {
                     "category_id": string | null,"completed_at": string | null,"created_at": string,"description": string | null,"due_at": string | null,"id": string,"next_task_id": string | null,"priority": Database["public"]['Enums']["task_priority"],"repeat_rule": string | null,"status": Database["public"]['Enums']["task_status"],"title": string,"updated_at": string,"user_id": string
@@ -119,7 +139,15 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "claim_due_reminders":
+            "apply_notification_action":
+{ Args: { "p_action": string,"p_snooze_minutes"?: number,"p_task_id": string,"p_user_id": string }; Returns: string
+                           },
+"claim_daily_summaries":
+{ Args: { "batch_size"?: number,"p_only_user"?: string }; Returns: {
+              "due_today": number,"overdue": number,"timezone": string,"today_titles": (string)[],"user_id": string
+            }[]
+                           },
+"claim_due_reminders":
 { Args: { "batch_size"?: number }; Returns: {
               "attempts": number,"due_at": string,"notifications_enabled": boolean,"remind_at": string,"reminder_id": string,"task_id": string,"task_title": string,"timezone": string,"user_id": string
             }[]
