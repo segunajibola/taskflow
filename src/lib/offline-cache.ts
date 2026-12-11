@@ -26,6 +26,9 @@ export function hydrateOfflineCache(client: QueryClient, userId: string) {
       if (!raw) continue
       const saved = JSON.parse(raw) as Saved
       client.setQueryData(queryKey, saved.data, { updatedAt: saved.savedAt })
+      // Even a copy saved seconds ago may miss changes made elsewhere (another
+      // device, a notification button), so always fetch fresh data on open.
+      void client.invalidateQueries({ queryKey, exact: true, refetchType: 'none' })
     } catch {
       // Corrupt or blocked storage: just skip.
     }

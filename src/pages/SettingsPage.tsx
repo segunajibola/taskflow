@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { CategoryManager } from '@/components/settings/CategoryManager'
 import { NotificationSettings } from '@/components/settings/NotificationSettings'
+import { ReminderSounds } from '@/components/settings/ReminderSounds'
 import { ProfileForm } from '@/components/settings/ProfileForm'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ui/error-state'
@@ -80,6 +81,10 @@ export default function SettingsPage() {
 
         <Section title="Notifications">
           <NotificationSettings />
+        </Section>
+
+        <Section title="Reminder sounds">
+          <ReminderSounds />
         </Section>
 
         <Section title="Categories">

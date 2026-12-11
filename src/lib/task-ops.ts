@@ -20,6 +20,8 @@ export interface NewTaskFields {
   category_id: string | null
   due_at: string | null
   repeat_rule: string | null
+  /** null = the device's default sound (see src/lib/sounds/catalog.ts) */
+  reminder_sound?: string | null
 }
 
 export interface NewSubtask {
@@ -32,7 +34,7 @@ export interface NewSubtask {
 /** Fields an edit may change (never ids, owner or timestamps). */
 export type EditableTaskFields = Pick<
   TaskUpdate,
-  'title' | 'description' | 'priority' | 'category_id' | 'due_at' | 'repeat_rule'
+  'title' | 'description' | 'priority' | 'category_id' | 'due_at' | 'repeat_rule' | 'reminder_sound'
 >
 
 export type TaskOp =
@@ -66,6 +68,7 @@ const EDITABLE: readonly (keyof EditableTaskFields)[] = [
   'category_id',
   'due_at',
   'repeat_rule',
+  'reminder_sound',
 ]
 
 function localReminder(taskId: string, userId: string, remindAt: string, at: string): Reminder {
@@ -119,6 +122,8 @@ export function applyOp(list: TaskWithReminders[], op: QueuedOp): TaskWithRemind
       if (list.some((t) => t.id === op.task.id)) return list
       const created: TaskWithReminders = {
         ...op.task,
+        // Ops queued by an older version of the app have no sound field.
+        reminder_sound: op.task.reminder_sound ?? null,
         user_id: op.userId,
         status: 'pending',
         completed_at: null,
@@ -186,5 +191,11 @@ export function applyCategoryOps(list: Category[], ops: readonly QueuedOp[]): Ca
 
 /** Normalise rows loaded from the server or an older offline copy. */
 export function normaliseTask(t: Omit<TaskWithReminders, 'subtasks'> & { subtasks?: Subtask[] | null }): TaskWithReminders {
-  return { ...t, reminders: t.reminders ?? [], subtasks: sortSubtasks(t.subtasks ?? []) }
+  return {
+    ...t,
+    // Offline copies saved before reminder sounds existed have no such field.
+    reminder_sound: t.reminder_sound ?? null,
+    reminders: t.reminders ?? [],
+    subtasks: sortSubtasks(t.subtasks ?? []),
+  }
 }

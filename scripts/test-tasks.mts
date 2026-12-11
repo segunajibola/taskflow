@@ -421,6 +421,31 @@ async function run() {
     const sneaky = await A.client.from('profiles').update({ id: B.id } as never).eq('id', A.id)
     check(sneaky.error, 'user could change their profile id')
   })
+
+  await scenario('Reminder sounds: valid choices are saved, bad ones rejected, repeats keep the sound', async () => {
+    const song = `song:${crypto.randomUUID()}`
+    const t = await A.client
+      .from('tasks')
+      .insert({ title: 'Water plants', due_at: iso(2 * HOUR), repeat_rule: 'daily', reminder_sound: 'tone:birdsong' })
+      .select()
+      .single()
+    if (t.error) throw t.error
+    check(t.data.reminder_sound === 'tone:birdsong', 'tone not saved')
+    for (const ok of ['none', song, null]) {
+      const r = await A.client.from('tasks').update({ reminder_sound: ok }).eq('id', t.data.id).select('reminder_sound').single()
+      check(!r.error && r.data.reminder_sound === ok, `valid sound ${ok} rejected: ${r.error?.message}`)
+    }
+    for (const bad of ['tone:', 'song:not-a-uuid', 'https://example.com/a.mp3', 'TONE:chime']) {
+      const r = await A.client.from('tasks').update({ reminder_sound: bad }).eq('id', t.data.id)
+      check(r.error?.code === '23514', `bad sound "${bad}" accepted (${r.error?.code ?? 'success'})`)
+    }
+    await A.client.from('tasks').update({ reminder_sound: song }).eq('id', t.data.id)
+    await A.client.from('tasks').update({ status: 'completed' }).eq('id', t.data.id)
+    const after = await A.client.from('tasks').select('next_task_id').eq('id', t.data.id).single()
+    check(after.data?.next_task_id, 'no next occurrence')
+    const next = await A.client.from('tasks').select('reminder_sound').eq('id', after.data.next_task_id).single()
+    check(next.data?.reminder_sound === song, `next occurrence sound is ${next.data?.reminder_sound}`)
+  })
 }
 
 try {

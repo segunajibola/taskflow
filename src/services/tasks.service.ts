@@ -68,11 +68,14 @@ export const tasksService = {
 
   async update(id: string, fields: EditableTaskFields, reminderTimes?: string[]): Promise<void> {
     const supabase = getSupabase()
-    let { error } = await supabase.from('tasks').update(fields).eq('id', id)
-    if (isMissingReference(error) && fields.category_id) {
-      ;({ error } = await supabase.from('tasks').update({ ...fields, category_id: null }).eq('id', id))
+    // A snooze changes only the reminders: no row update needed.
+    if (Object.values(fields).some((v) => v !== undefined)) {
+      let { error } = await supabase.from('tasks').update(fields).eq('id', id)
+      if (isMissingReference(error) && fields.category_id) {
+        ;({ error } = await supabase.from('tasks').update({ ...fields, category_id: null }).eq('id', id))
+      }
+      if (error) throw error
     }
-    if (error) throw error
     if (reminderTimes) await this.replaceReminders(id, futureOnly(reminderTimes))
   },
 

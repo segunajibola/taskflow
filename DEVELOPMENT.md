@@ -15,7 +15,19 @@ Supabase (Postgres, Auth, Edge Functions, Cron), deployed on Vercel.
 | 6 | PWA & offline: app shortcuts, offline copy of data, offline banner, update prompt | Done 2026-12-10 |
 | 7 | Push notifications: devices, preference, cron, send-reminders + send-test-notification functions | Code done, DB side tested. Functions not deployed; VAPID private key needed (see AUTONOMOUS_BUILD_REPORT.md) |
 | 8 | Testing & optimisation: live DB tests, browser tests, security review, bundle splitting | Done 2026-12-10 (`test:ui` 14/14) |
-| 9 | Enhancements: notification Done/Snooze buttons, quick add with natural language, offline changes queue (`src/lib/outbox.ts`), checklists (subtasks), morning summary | Done 2026-12-10 (`test:tasks` 16/16, `test:ui` 17/17); push parts need the functions deployed |
+| 9 | Enhancements: notification Done/Snooze buttons, quick add with natural language, offline changes queue (`src/lib/outbox.ts`), checklists (subtasks), morning summary | Done 2026-12-10 (`test:tasks` 16/16, `test:ui` 17/17). Functions deployed and secrets set 2026-12-11 |
+| 10 | In-app reminder sounds: built-in tones (`src/lib/sounds/tones.ts`, Web Audio), your own songs (IndexedDB, device only), sound per task (`tasks.reminder_sound`), reminder screen with Done/Snooze/Open (`src/components/reminders/ReminderAlarm.tsx`) | Done 2026-12-11 (`npm test` 107, `test:tasks` 17/17, `test:ui` 18/18) |
+
+**Reminder sounds:** these only play while the app is open on screen; a closed
+web app can't choose its notification sound (the phone's own sound plays).
+`ReminderAlarm` checks the task list and sets a timer for the next reminder; a
+push that arrives while the app is visible is handed to it by the service
+worker (`REMINDER_DUE` message) and shown silently. Rung reminders are
+remembered in localStorage (`taskflow-alarm-played`) for 6 hours so a reload
+doesn't ring twice. Browsers block sound until the first tap; the reminder
+screen then shows "Play sound". Device settings: `taskflow-sound-settings`.
+Songs: IndexedDB `taskflow-sounds` (max 20 × 15 MB). Songs and sound settings
+stay on the device at logout (like the theme).
 
 **Offline changes:** every task/checklist/category change is a plain operation
 (`src/lib/task-ops.ts`). It's applied to the screen at once and sent through

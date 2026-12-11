@@ -4,6 +4,7 @@
 // 2. Receives push notifications sent by the backend (Edge Function).
 // 3. Opens/focuses the app when a notification is tapped.
 // 4. Handles the "Done" / "Snooze" buttons on reminders without opening the app.
+// 5. Hands reminders to the open app (which plays the task's sound) when it is on screen.
 
 import { clientsClaim } from 'workbox-core'
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
@@ -83,7 +84,23 @@ self.addEventListener('push', (event) => {
       .filter((a): a is ActionName => a in ACTION_TITLES)
       .map((a) => ({ action: a, title: ACTION_TITLES[a] }))
   }
-  event.waitUntil(self.registration.showNotification(payload.title, options))
+  event.waitUntil(
+    (async () => {
+      // A task reminder while the app is on screen: the app plays the task's
+      // own sound and shows its reminder screen, so the notification stays
+      // quiet instead of adding the phone's sound on top.
+      const taskId = payload.tag?.startsWith('task-') ? payload.tag.slice(5) : null
+      if (taskId) {
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+        const visible = windows.filter((c) => c.visibilityState === 'visible')
+        if (visible.length) {
+          options.silent = true
+          for (const client of visible) client.postMessage({ type: 'REMINDER_DUE', taskId })
+        }
+      }
+      await self.registration.showNotification(payload.title, options)
+    })(),
+  )
 })
 
 /** Tell open copies of the app to reload their task list. */

@@ -82,6 +82,8 @@ export interface CreateTaskInput {
     category_id: string | null
     due_at: string | null
     repeat_rule: string | null
+    /** null = default sound */
+    reminder_sound?: string | null
   }
   reminderTimes: string[]
   /** checklist item titles, in order */

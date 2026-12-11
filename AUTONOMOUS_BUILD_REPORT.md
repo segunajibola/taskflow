@@ -13,6 +13,34 @@ job. It takes about 10 minutes; see section G.
 
 ---
 
+## Update: in-app reminder sounds (11 Dec 2026)
+
+Edge Functions deployed and their 4 secrets set on 11 Dec (with your OK); each
+function was checked live. Then:
+
+| Feature | Where | Verified |
+|---|---|---|
+| **Reminder screen with sound** while the app is open: rings at the reminder time with Done, Snooze (10 min), Open, Stop sound. Sound fades in and stops after a minute. | `src/components/reminders/ReminderAlarm.tsx`, `src/sw.ts` | Browser test: reminder rang on time with the song playing; Snooze saved a reminder 10 min ahead |
+| **5 built-in tones** (Soft chime, Wind bells, Marimba, Birdsong, Calm swell), generated in the app; no audio files | `src/lib/sounds/tones.ts` | Plays in the browser test; **not listened to by a person** |
+| **Your own songs**: add MP3/M4A/OGG/WAV… up to 15 MB, 20 songs, stored only on that device | Settings → Reminder sounds; `src/lib/sounds/song-store.ts` | Browser test adds, previews, uses one |
+| **Sound per task** (Default / Silent / tone / song) in the task form; default sound + volume per device in Settings | `SoundPicker.tsx`, `tasks.reminder_sound` | Unit + live DB tests (repeats keep the sound) |
+
+**Limits (by design of web apps):** sounds play only when Taskflow is open on
+screen. With it closed or the phone locked, the push notification plays the
+phone's own sound; Settings explains how to change that on Android. Browsers
+block sound until you've tapped the app once; if a reminder rings before that,
+the screen shows "Play sound". Songs added on one device aren't on your others;
+a task using such a song plays the default sound there.
+
+**Bug found and fixed:** reopening the app within 30 seconds showed the saved
+offline copy without fetching fresh data (changes from another device or a
+notification button could be missed until later). It now always refreshes on open.
+
+**Database:** migration `20261211000001_reminder_sound.sql` (additive: one
+nullable column with a format check; repeating tasks copy it). Applied.
+
+---
+
 ## Update: enhancements 1–5 (10 Dec 2026, later the same day)
 
 | # | Feature | Where | Verified |

@@ -2,6 +2,7 @@ import { Loader2 } from 'lucide-react'
 import { Suspense, type ReactNode } from 'react'
 import { Outlet } from 'react-router'
 
+import { ReminderAlarm } from '@/components/reminders/ReminderAlarm'
 import { TaskUIProvider } from '@/contexts/TaskUIProvider'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
 import { BottomNav } from './BottomNav'
@@ -34,6 +35,8 @@ export function AppShell() {
           </div>
           <BottomNav />
         </div>
+        {/* Rings with a sound when a reminder is due while the app is open. */}
+        <ReminderAlarm />
       </Shortcuts>
     </TaskUIProvider>
   )

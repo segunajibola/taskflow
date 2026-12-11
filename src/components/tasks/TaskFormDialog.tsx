@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlarmClock, ListChecks, Loader2, Plus, X } from 'lucide-react'
+import { AlarmClock, ListChecks, Loader2, Music, Plus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 
@@ -30,6 +30,7 @@ import type { NewTaskDefaults } from '@/contexts/task-ui-context'
 import { useCategories, useCreateCategory } from '@/hooks/useCategories'
 import { useCreateTask, useUpdateTask } from '@/hooks/useTasks'
 import { taskFormSchema, type ReminderEntry, type TaskFormValues } from '@/lib/validation/task-schemas'
+import { isSoundRef } from '@/lib/sounds/catalog'
 import { cn } from '@/lib/utils'
 import { PRIORITIES, REPEAT_RULES, type TaskPriority, type TaskWithReminders } from '@/types/task'
 import { friendlyMessage } from '@/utils/auth-errors'
@@ -44,6 +45,7 @@ import {
 } from '@/utils/dates'
 import { ALL_DAY_PRESETS, describeOffset, minutesBefore, REMINDER_PRESETS } from '@/utils/reminders'
 import { presetDay } from '@/utils/reschedule'
+import { SoundPicker } from './SoundPicker'
 import { PRIORITY_META, REPEAT_LABELS } from './task-meta'
 
 interface TaskFormDialogProps {
@@ -119,6 +121,8 @@ function TaskForm({ onOpenChange, task, defaults, tz }: TaskFormDialogProps) {
   const updateTask = useUpdateTask()
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [now] = useState(() => new Date())
+  // Sound played in the app when a reminder fires ('' = default sound).
+  const [sound, setSound] = useState(() => (task?.reminder_sound && isSoundRef(task.reminder_sound) ? task.reminder_sound : ''))
   // Checklist items for a new task (an existing task's checklist is edited in its details).
   const [checklist, setChecklist] = useState<string[]>([])
   const [checklistDraft, setChecklistDraft] = useState('')
@@ -193,6 +197,7 @@ function TaskForm({ onOpenChange, task, defaults, tz }: TaskFormDialogProps) {
         category_id,
         due_at: dueAt,
         repeat_rule: v.repeatRule || null,
+        reminder_sound: isSoundRef(sound) ? sound : null,
       }
       if (task) {
         await updateTask.mutateAsync({ id: task.id, fields, reminderTimes })
@@ -440,6 +445,15 @@ function TaskForm({ onOpenChange, task, defaults, tz }: TaskFormDialogProps) {
             <p className="text-destructive text-xs" role="alert">
               {errors.reminders.message}
             </p>
+          )}
+
+          {reminders.fields.length > 0 && (
+            <div className="mt-1 flex flex-col gap-1.5">
+              <label htmlFor="task-sound" className="text-muted-foreground flex items-center gap-1.5 text-xs">
+                <Music className="size-3.5" aria-hidden /> Sound when the app is open
+              </label>
+              <SoundPicker id="task-sound" value={sound} onChange={setSound} />
+            </div>
           )}
         </div>
 

@@ -39,6 +39,27 @@ if (!chromePath || !url || !serviceKey) {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** A short sine tone as a 16-bit mono WAV file (test song). */
+function makeWav(seconds: number, freq: number): Buffer {
+  const rate = 8000
+  const samples = Math.round(seconds * rate)
+  const buf = Buffer.alloc(44 + samples * 2)
+  buf.write('RIFF', 0)
+  buf.writeUInt32LE(36 + samples * 2, 4)
+  buf.write('WAVEfmt ', 8)
+  buf.writeUInt32LE(16, 16)
+  buf.writeUInt16LE(1, 20) // PCM
+  buf.writeUInt16LE(1, 22) // mono
+  buf.writeUInt32LE(rate, 24)
+  buf.writeUInt32LE(rate * 2, 28)
+  buf.writeUInt16LE(2, 32)
+  buf.writeUInt16LE(16, 34)
+  buf.write('data', 36)
+  buf.writeUInt32LE(samples * 2, 40)
+  for (let i = 0; i < samples; i++) buf.writeInt16LE(Math.round(Math.sin((2 * Math.PI * freq * i) / rate) * 8000), 44 + i * 2)
+  return buf
+}
 const admin = createClient(url, serviceKey, { auth: { persistSession: false } })
 const problems: string[] = []
 const steps: string[] = []
@@ -186,6 +207,9 @@ async function main() {
     '--no-first-run',
     '--no-default-browser-check',
     '--disable-extensions',
+    // Lets reminder sounds play without a tap first. On a phone the first tap
+    // in the app unlocks sound; the reminder screen offers "Play sound" otherwise.
+    '--autoplay-policy=no-user-gesture-required',
     'about:blank',
   ])
   procs.push(chrome)
@@ -404,7 +428,7 @@ async function main() {
     await page.waitFor(`document.querySelector('#fullName')?.value === 'Ada Lovelace'`, 'profile loaded')
     await page.waitFor(`document.body.innerText.includes('Home') && document.body.innerText.includes('tasks')`, 'categories loaded')
     const body = (await page.text('main')).toLowerCase()
-    for (const s of ['Reminder notifications', 'Morning summary', 'Your devices', 'Work', 'Home', 'Appearance']) {
+    for (const s of ['Reminder notifications', 'Morning summary', 'Your devices', 'Reminder sounds', 'Your songs', 'Work', 'Home', 'Appearance']) {
       if (!body.includes(s.toLowerCase())) throw new Error(`missing "${s}"`)
     }
     await page.screenshot('10-settings-mobile')
@@ -417,6 +441,89 @@ async function main() {
     await page.waitFor(`document.body.innerText.includes('Overdue')`, 'dashboard')
     await page.screenshot('11-dashboard-dark-mobile')
     await page.eval(`localStorage.setItem('taskflow-theme','light')`)
+  })
+
+  await step('Reminder sounds: add a song, preview it, use it on a task, and the reminder rings in the app', async () => {
+    // A 1-second test tone as a WAV file, chosen through the real file input.
+    const wav = join(profileDir, 'test-chime.wav')
+    writeFileSync(wav, makeWav(1, 660))
+    await page.goto('/settings')
+    await page.waitFor(`document.querySelector('input[type=file][aria-label="Choose a song file"]')`, 'song file input')
+    const { root } = await page.send<{ root: { nodeId: number } }>('DOM.getDocument')
+    const { nodeId } = await page.send<{ nodeId: number }>('DOM.querySelector', {
+      nodeId: root.nodeId,
+      selector: 'input[type=file][aria-label="Choose a song file"]',
+    })
+    await page.send('DOM.setFileInputFiles', { nodeId, files: [wav] })
+    await page.waitFor(`document.querySelector('button[aria-label="Play “test-chime”"]')`, 'song listed', 20000)
+
+    // Preview plays (the button flips to Stop) and stops.
+    await page.click(`document.querySelector('button[aria-label="Play “test-chime”"]')`)
+    await page.waitFor(`document.querySelector('button[aria-label="Stop “test-chime”"]')`, 'song preview playing')
+    await page.eval(`document.getElementById('reminder-sounds').scrollIntoView({ block: 'start' })`)
+    await page.screenshot('10b-reminder-sounds-mobile')
+    await page.click(`document.querySelector('button[aria-label="Stop “test-chime”"]')`)
+    await page.waitFor(`document.querySelector('button[aria-label="Play “test-chime”"]')`, 'song preview stopped')
+
+    const songId = await page.eval<string>(`new Promise((resolve, reject) => {
+      const req = indexedDB.open('taskflow-sounds');
+      req.onsuccess = () => {
+        const get = req.result.transaction('songs').objectStore('songs').getAll();
+        get.onsuccess = () => resolve(get.result.find((s) => s.name === 'test-chime')?.id ?? '');
+        get.onerror = () => reject(get.error);
+      };
+      req.onerror = () => reject(req.error);
+    })`)
+    if (!songId) throw new Error('song not stored on the device')
+
+    // A task whose reminder comes due in ~35 seconds, using that song.
+    const remindAt = new Date(Date.now() + 35_000)
+    const t = await admin
+      .from('tasks')
+      .insert({ user_id: userId, title: 'Stretch break', due_at: new Date(Date.now() + 10 * 60_000).toISOString(), reminder_sound: `song:${songId}` })
+      .select()
+      .single()
+    if (t.error) throw t.error
+    await admin.from('reminders').insert({ user_id: userId, task_id: t.data.id, remind_at: remindAt.toISOString() })
+
+    // The edit form shows the chosen sound.
+    await page.goto('/')
+    await page.waitFor(byText('main button', 'Stretch break'), 'task listed')
+    await page.click(byText('main button', 'Stretch break'))
+    await page.click(byText('[role=dialog] button', 'Edit'))
+    await page.waitFor(`document.querySelector('#task-sound')?.value === 'song:${songId}'`, 'sound picker shows the song')
+    const label = await page.eval<string>(`document.querySelector('#task-sound').selectedOptions[0].innerText`)
+    if (label !== 'test-chime') throw new Error(`picker shows "${label}"`)
+    await page.eval(`document.querySelector('#task-sound').scrollIntoView({ block: 'center' })`)
+    await page.screenshot('10d-task-sound-picker-mobile')
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await page.waitFor(`!document.querySelector('[role=dialog]')`, 'form closes')
+
+    // The reminder screen appears on time and the song is playing.
+    await page.waitFor(
+      `[...document.querySelectorAll('[role=dialog]')].some(d => d.innerText.includes('Stretch break') && d.innerText.includes('Reminder'))`,
+      'reminder screen',
+      Math.max(5000, remindAt.getTime() - Date.now() + 15000),
+    )
+    const lateMs = Date.now() - remindAt.getTime()
+    if (lateMs > 5000) throw new Error(`rang ${Math.round(lateMs / 1000)}s late`)
+    await page.waitFor(byText('[role=dialog] button', 'Stop sound'), 'sound playing')
+    await page.screenshot('10c-reminder-ringing-mobile')
+
+    // Snooze: the screen closes and a reminder is set ~10 minutes ahead.
+    await page.click(`document.querySelector('[role=dialog] button[aria-label="Snooze 10 minutes"]')`)
+    await page.waitFor(`!document.querySelector('[role=dialog]')`, 'reminder screen closes')
+    await page.waitFor(`document.body.innerText.includes('Snoozed for 10 minutes')`, 'snooze toast')
+    let ahead = 0
+    for (let i = 0; i < 20 && !(ahead > 9 * 60_000); i++) {
+      const { data } = await admin.from('reminders').select('remind_at').eq('task_id', t.data.id).is('sent_at', null)
+      ahead = Math.max(0, ...(data ?? []).map((r) => new Date(r.remind_at).getTime() - Date.now()))
+      if (!(ahead > 9 * 60_000)) await sleep(300)
+    }
+    if (!(ahead > 9 * 60_000 && ahead <= 10 * 60_000)) throw new Error(`snoozed reminder is ${Math.round(ahead / 1000)}s ahead`)
+
+    // Clean up so later steps see the original sample data.
+    await admin.from('tasks').delete().eq('id', t.data.id)
   })
 
   await step('Desktop layout (sidebar)', async () => {
