@@ -17,6 +17,7 @@ Supabase (Postgres, Auth, Edge Functions, Cron), deployed on Vercel.
 | 8 | Testing & optimisation: live DB tests, browser tests, security review, bundle splitting | Done 2026-12-10 (`test:ui` 14/14) |
 | 9 | Enhancements: notification Done/Snooze buttons, quick add with natural language, offline changes queue (`src/lib/outbox.ts`), checklists (subtasks), morning summary | Done 2026-12-10 (`test:tasks` 16/16, `test:ui` 17/17). Functions deployed and secrets set 2026-12-11 |
 | 10 | In-app reminder sounds: built-in tones (`src/lib/sounds/tones.ts`, Web Audio), your own songs (IndexedDB, device only), sound per task (`tasks.reminder_sound`), reminder screen with Done/Snooze/Open (`src/components/reminders/ReminderAlarm.tsx`) | Done 2026-12-11 (`npm test` 107, `test:tasks` 17/17, `test:ui` 18/18) |
+| 11 | Calendar sync: private subscribe link (`calendar_feeds`, `calendar-feed` function) + "Add to calendar" per task; shared builder `supabase/functions/_shared/ics.ts` | Done 2026-12-15 (`npm test` 115, `test:tasks` 18/18, `test:ui` 19/19) |
 
 **Reminder sounds:** these only play while the app is open on screen; a closed
 web app can't choose its notification sound (the phone's own sound plays).
@@ -28,6 +29,8 @@ doesn't ring twice. Browsers block sound until the first tap; the reminder
 screen then shows "Play sound". Device settings: `taskflow-sound-settings`.
 Songs: IndexedDB `taskflow-sounds` (max 20 × 15 MB). Songs and sound settings
 stay on the device at logout (like the theme).
+
+**Calendar sync:** the feed URL is `<SUPABASE_URL>/functions/v1/calendar-feed/<token>.ics`; the token is 64 hex chars made on the server, readable only by its owner. The function (no JWT) looks it up with the service role and returns pending + completed dated tasks from 90 days back. Date-only tasks (23:59 local) become all-day events. No VALARMs.
 
 **Offline changes:** every task/checklist/category change is a plain operation
 (`src/lib/task-ops.ts`). It's applied to the screen at once and sent through

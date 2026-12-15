@@ -428,7 +428,7 @@ async function main() {
     await page.waitFor(`document.querySelector('#fullName')?.value === 'Ada Lovelace'`, 'profile loaded')
     await page.waitFor(`document.body.innerText.includes('Home') && document.body.innerText.includes('tasks')`, 'categories loaded')
     const body = (await page.text('main')).toLowerCase()
-    for (const s of ['Reminder notifications', 'Morning summary', 'Your devices', 'Reminder sounds', 'Your songs', 'Work', 'Home', 'Appearance']) {
+    for (const s of ['Reminder notifications', 'Morning summary', 'Your devices', 'Reminder sounds', 'Your songs', 'Calendar', 'Work', 'Home', 'Appearance']) {
       if (!body.includes(s.toLowerCase())) throw new Error(`missing "${s}"`)
     }
     await page.screenshot('10-settings-mobile')
@@ -524,6 +524,49 @@ async function main() {
 
     // Clean up so later steps see the original sample data.
     await admin.from('tasks').delete().eq('id', t.data.id)
+  })
+
+  await step('Calendar: create the private link, then add one task from its details', async () => {
+    await page.goto('/settings')
+    await page.waitFor(byText('button', 'Create calendar link'), 'create link button')
+    await page.click(byText('button', 'Create calendar link'))
+    await page.waitFor(`document.querySelector('#calendar-link')?.value.includes('/functions/v1/calendar-feed/')`, 'link shown')
+    const link = await page.eval<string>(`document.querySelector('#calendar-link').value`)
+    const google = await page.eval<string>(`${byText('a', 'Google Calendar')}?.href ?? ''`)
+    const apple = await page.eval<string>(`${byText('a', 'Apple Calendar')}?.href ?? ''`)
+    if (!google.startsWith('https://calendar.google.com/calendar/render?cid=webcal')) throw new Error(`google link ${google}`)
+    if (!apple.startsWith('webcal://')) throw new Error(`apple link ${apple}`)
+    const res = await fetch(link)
+    const ics = await res.text()
+    if (res.status !== 200 || !ics.includes('SUMMARY:Renew car insurance')) throw new Error(`feed ${res.status}`)
+    await page.eval(`document.querySelector('#calendar-link').scrollIntoView({ block: 'center' })`)
+    await page.screenshot('10e-settings-calendar-mobile')
+
+    // Turn it off again through the confirm dialog.
+    await page.click(byText('button', 'Turn off'))
+    await page.waitFor(`document.querySelector('[role=dialog]')?.innerText.includes('Turn off the calendar link?')`, 'confirm')
+    await page.click(`[...document.querySelectorAll('[role=dialog] button')].find(b => b.innerText.trim() === 'Turn off')`)
+    await page.waitFor(byText('button', 'Create calendar link'), 'link turned off')
+    if ((await fetch(link)).status !== 404) throw new Error('old link still works after turning off')
+
+    // One-off event from a task.
+    await page.goto('/tasks')
+    await page.waitFor(byText('main button', 'Renew car insurance'), 'task list')
+    await page.click(byText('main button', 'Renew car insurance'))
+    await page.waitFor(byText('[role=dialog] button', 'Add to calendar'), 'add to calendar button')
+    await page.eval(`(() => { const b = ${byText('[role=dialog] button', 'Add to calendar')};
+      b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })) })()`)
+    await page.waitFor(`document.querySelector('[role=menu]')?.innerText.includes('Apple or other')`, 'calendar menu')
+    const g = await page.eval<string>(`[...document.querySelectorAll('[role=menu] a')].find(a => a.innerText.includes('Google'))?.href ?? ''`)
+    const params = new URL(g).searchParams
+    if (params.get('action') !== 'TEMPLATE' || params.get('text') !== 'Renew car insurance' || !params.get('dates')) {
+      throw new Error(`google event link ${g}`)
+    }
+    await page.screenshot('10f-add-to-calendar-mobile')
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await page.waitFor(`!document.querySelector('[role=menu]')`, 'menu closes')
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await page.waitFor(`!document.querySelector('[role=dialog]')`, 'dialog closes')
   })
 
   await step('Desktop layout (sidebar)', async () => {

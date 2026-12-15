@@ -187,7 +187,8 @@ async function run() {
       p_rule: 'daily',
       p_tz: 'UTC',
     })
-    check(new Date(String(late)).getTime() > Date.now(), 'overdue daily task did not skip ahead')
+    // 1 minute allowance: this computer's clock can run a few seconds ahead of the database's.
+    check(new Date(String(late)).getTime() > Date.now() - 60_000, `overdue daily task did not skip ahead (${late})`)
     const { data: monthly } = await admin.rpc('next_occurrence', {
       p_due: '2030-01-15T10:00:00Z',
       p_rule: 'monthly',
@@ -445,6 +446,74 @@ async function run() {
     check(after.data?.next_task_id, 'no next occurrence')
     const next = await A.client.from('tasks').select('reminder_sound').eq('id', after.data.next_task_id).single()
     check(next.data?.reminder_sound === song, `next occurrence sound is ${next.data?.reminder_sound}`)
+  })
+
+  await scenario('Calendar link: owner-only token, feed has the right tasks, new link / turn off revoke the old one', async () => {
+    const feedFor = (token: string) => fetch(`${url}/functions/v1/calendar-feed/${token}.ics`)
+
+    // Signed-out visitors can't make or read links; users can't write the table directly.
+    const anonReset = await anon().rpc('reset_calendar_feed')
+    check(anonReset.error, 'signed-out reset_calendar_feed was allowed')
+    const direct = await A.client.from('calendar_feeds').insert({ user_id: A.id, token: 'a'.repeat(64) })
+    check(direct.error, 'direct insert into calendar_feeds was allowed')
+
+    const made = await A.client.rpc('reset_calendar_feed')
+    if (made.error) throw made.error
+    const token = made.data as string
+    check(/^[0-9a-f]{64}$/.test(token), `odd token format: ${token}`)
+    const mine = await A.client.from('calendar_feeds').select('token').maybeSingle()
+    check(mine.data?.token === token, 'owner cannot read their own link')
+    const theirs = await B.client.from('calendar_feeds').select('token')
+    check(!theirs.error && theirs.data.length === 0, "another user can see A's link")
+
+    // A day 3 days ahead, as a Lagos (UTC+1) date.
+    const day = new Date(Date.now() + 3 * DAY).toISOString().slice(0, 10)
+    const rows = [
+      { title: 'Cal timed, with; comma', due_at: `${day}T08:00:00Z`, description: 'Line one\nLine two', status: 'pending' },
+      { title: 'Cal all day', due_at: `${day}T22:59:00Z`, status: 'pending' },
+      { title: 'Cal done', due_at: iso(-DAY), status: 'completed', completed_at: iso(-DAY) },
+      { title: 'Cal archived', due_at: iso(DAY), status: 'archived' },
+      { title: 'Cal no date', due_at: null, status: 'pending' },
+      { title: 'Cal too old', due_at: iso(-120 * DAY), status: 'pending' },
+    ]
+    const ins = await A.client.from('tasks').insert(rows).select('id, title')
+    if (ins.error) throw ins.error
+    const other = await B.client.from('tasks').insert({ title: 'Cal other user', due_at: iso(DAY) })
+    if (other.error) throw other.error
+
+    const res = await feedFor(token)
+    check(res.status === 200, `feed status ${res.status}`)
+    check((res.headers.get('content-type') ?? '').startsWith('text/calendar'), `content-type ${res.headers.get('content-type')}`)
+    const ics = (await res.text()).replace(/\r\n /g, '')
+    check(ics.startsWith('BEGIN:VCALENDAR') && ics.includes('X-WR-CALNAME:Taskflow'), 'not a Taskflow calendar')
+    check(ics.includes('SUMMARY:Cal timed\\, with\\; comma'), 'timed task missing or badly escaped')
+    check(ics.includes(`DTSTART:${day.replace(/-/g, '')}T080000Z`), 'timed task has the wrong start')
+    check(ics.includes('DESCRIPTION:Line one\\nLine two'), 'description missing')
+    check(ics.includes(`DTSTART;VALUE=DATE:${day.replace(/-/g, '')}`), 'all-day task is not an all-day event')
+    check(ics.includes('SUMMARY:✓ Cal done'), 'completed task not marked')
+    for (const absent of ['Cal archived', 'Cal no date', 'Cal too old', 'Cal other user']) {
+      check(!ics.includes(absent), `"${absent}" should not be in the feed`)
+    }
+    const fetched = await A.client.from('calendar_feeds').select('last_fetched_at').single()
+    check(fetched.data?.last_fetched_at, 'last_fetched_at not recorded')
+
+    // Unknown and malformed tokens: 404 with no data.
+    check((await feedFor('0'.repeat(64))).status === 404, 'unknown token not 404')
+    check((await feedFor('not-a-token')).status === 404, 'malformed token not 404')
+
+    // A new link replaces the old one.
+    const again = await A.client.rpc('reset_calendar_feed')
+    if (again.error) throw again.error
+    check(again.data !== token, 'new link has the same token')
+    check((await feedFor(token)).status === 404, 'old link still works after making a new one')
+    check((await feedFor(again.data as string)).status === 200, 'new link does not work')
+
+    // Turning it off stops the link.
+    const off = await A.client.rpc('disable_calendar_feed')
+    if (off.error) throw off.error
+    check((await feedFor(again.data as string)).status === 404, 'link still works after turning it off')
+    const gone = await A.client.from('calendar_feeds').select('token').maybeSingle()
+    check(!gone.error && gone.data === null, 'link row still there after turning off')
   })
 }
 

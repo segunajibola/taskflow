@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What's new in Taskflow</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1350px; }
+  body {
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    background: #0b0b0d;
+    color: #fafafa;
+    padding: 72px 72px 60px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+  body::before {
+    content: "";
+    position: absolute; inset: -200px -200px auto auto;
+    width: 700px; height: 700px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(129,140,248,.22), transparent 65%);
+  }
+  body::after {
+    content: "";
+    position: absolute; inset: auto auto -260px -220px;
+    width: 720px; height: 720px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(52,211,153,.14), transparent 65%);
+  }
+  .brand { display: flex; align-items: center; gap: 18px; position: relative; }
+  .brand img { width: 64px; height: 64px; border-radius: 16px; }
+  .brand .name { font-size: 34px; font-weight: 700; letter-spacing: -.5px; }
+  .brand .tag {
+    margin-left: auto; font-size: 20px; font-weight: 600; color: #d4d4d8;
+    border: 1.5px solid #3f3f46; border-radius: 999px; padding: 8px 20px;
+  }
+  h1 {
+    position: relative; margin-top: 40px;
+    font-size: 76px; line-height: 1.02; font-weight: 800; letter-spacing: -2.5px;
+  }
+  h1 span { color: #a5b4fc; }
+  .sub { position: relative; margin-top: 18px; font-size: 26px; color: #a1a1aa; }
+  .grid {
+    position: relative; margin-top: 36px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+  }
+  .card {
+    background: rgba(24,24,27,.86);
+    border: 1.5px solid #27272a; border-radius: 26px;
+    padding: 28px 28px 26px;
+  }
+  .card.hero { grid-column: span 2; display: flex; gap: 26px; align-items: center; border-color: #4f46e5; background: linear-gradient(135deg, rgba(49,46,129,.55), rgba(24,24,27,.9)); }
+  .icon {
+    width: 56px; height: 56px; border-radius: 16px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .icon svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .hero .icon { width: 84px; height: 84px; border-radius: 22px; }
+  .hero .icon svg { width: 44px; height: 44px; }
+  .card h2 { margin-top: 18px; font-size: 27px; font-weight: 700; letter-spacing: -.4px; }
+  .hero h2 { margin-top: 0; font-size: 34px; }
+  .card p { margin-top: 8px; font-size: 20px; line-height: 1.4; color: #a1a1aa; }
+  .hero p { font-size: 22px; color: #c7c7d1; }
+  .new {
+    display: inline-block; vertical-align: middle; margin-left: 10px;
+    font-size: 15px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+    background: #a5b4fc; color: #1e1b4b; border-radius: 999px; padding: 4px 12px;
+  }
+  code { font-family: "Cascadia Code", Consolas, monospace; font-size: 18px; color: #e4e4e7; background: #27272a; border-radius: 8px; padding: 2px 8px; }
+  .c-indigo  { background: rgba(129,140,248,.18); color: #a5b4fc; }
+  .c-green   { background: rgba(52,211,153,.15);  color: #6ee7b7; }
+  .c-amber   { background: rgba(251,191,36,.15);  color: #fcd34d; }
+  .c-sky     { background: rgba(56,189,248,.15);  color: #7dd3fc; }
+  .c-rose    { background: rgba(251,113,133,.15); color: #fda4af; }
+  .c-orange  { background: rgba(251,146,60,.15);  color: #fdba74; }
+  footer {
+    position: relative; margin-top: auto; padding-top: 28px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 21px; color: #a1a1aa;
+  }
+  footer b { color: #fafafa; font-weight: 600; }
+</style>
+</head>
+<body>
+  <div class="brand">
+    <img src="../../public/pwa-192x192.png" alt="">
+    <div class="name">Taskflow</div>
+    <div class="tag">What’s new · Dec 2026</div>
+  </div>
+
+  <h1>Reminders that<br><span>sound like you.</span></h1>
+  <p class="sub">Six new features to plan less and get more done.</p>
+
+  <div class="grid">
+    <div class="card hero">
+      <div class="icon c-indigo">
+        <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      </div>
+      <div>
+        <h2>Reminder sounds <span class="new">New</span></h2>
+        <p>Choose a gentle tone or your own song for each task. A reminder screen rings while the app is open, with Done and Snooze.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="icon c-green">
+        <svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m9 9 2 2 4-4"/></svg>
+      </div>
+      <h2>Done &amp; Snooze</h2>
+      <p>Tick off a task or snooze it 10 minutes right from the notification.</p>
+    </div>
+
+    <div class="card">
+      <div class="icon c-amber">
+        <svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+      </div>
+      <h2>Quick add</h2>
+      <p>Type <code>Gym tomorrow 7am</code> and the date and time fill in for you.</p>
+    </div>
+
+    <div class="card">
+      <div class="icon c-sky">
+        <svg viewBox="0 0 24 24"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>
+      </div>
+      <h2>Checklists</h2>
+      <p>Break a task into steps and see your progress at a glance.</p>
+    </div>
+
+    <div class="card">
+      <div class="icon c-rose">
+        <svg viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M8.5 16.4a5 5 0 0 1 7 0"/><path d="M5 12.9a10 10 0 0 1 5.2-2.8"/><path d="M19 12.9a10 10 0 0 0-2.2-1.6"/><path d="M2 8.8a15 15 0 0 1 4.2-2.6"/><path d="M22 8.8a15 15 0 0 0-11.3-3.8"/><path d="m2 2 20 20"/></svg>
+      </div>
+      <h2>Works offline</h2>
+      <p>Keep adding and ticking off tasks. Everything syncs when you’re back online.</p>
+    </div>
+
+    <div class="card hero" style="border-color:#3f3f46;background:rgba(24,24,27,.86)">
+      <div class="icon c-orange" style="width:56px;height:56px;border-radius:16px">
+        <svg viewBox="0 0 24 24" style="width:30px;height:30px"><path d="M12 2v8"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/><path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="m8 6 4-4 4 4"/><path d="M16 18a4 4 0 0 0-8 0"/></svg>
+      </div>
+      <div>
+        <h2 style="font-size:27px">Morning summary</h2>
+        <p style="font-size:20px;color:#a1a1aa">One notification at the time you pick: what’s due today and anything overdue.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <span>Open Taskflow to get the update.</span>
+    <b>Settings → Reminder sounds</b>
+  </footer>
+</body>
+</html>

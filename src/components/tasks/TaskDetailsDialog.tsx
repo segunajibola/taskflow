@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils'
 import type { RepeatRule, TaskWithReminders } from '@/types/task'
 import { dayKey, formatDayKey, formatDue, formatTime } from '@/utils/dates'
 import { getDisplayStatus } from '@/utils/task-status'
+import { AddToCalendarMenu } from './AddToCalendarMenu'
 import { Checklist } from './Checklist'
 import { RescheduleMenu } from './RescheduleMenu'
 import { PRIORITY_META, REPEAT_LABELS } from './task-meta'
@@ -119,6 +120,10 @@ function Details({
             </Row>
           )}
         </dl>
+
+        {task.due_at && status !== 'archived' && (
+          <AddToCalendarMenu task={task} categoryName={category?.name} tz={tz} />
+        )}
 
         <Checklist task={task} readOnly={status === 'archived'} />
 

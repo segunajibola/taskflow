@@ -13,6 +13,42 @@ job. It takes about 10 minutes; see section G.
 
 ---
 
+## Update: calendar sync (15 Dec 2026)
+
+Two ways to get tasks into Google, Apple or Outlook Calendar:
+
+| Feature | Where | Verified |
+|---|---|---|
+| **Subscribe link**: Settings → Calendar → "Create calendar link". Google Calendar / Apple Calendar buttons, or copy the link for Outlook and others. Shows when a calendar app last checked it. "New link" (old one stops working) and "Turn off". | `src/components/settings/CalendarSync.tsx`, function `calendar-feed`, table `calendar_feeds` | Live test: feed has the right tasks (timed, all-day, completed ✓; not archived, undated, older than 90 days or another user's); fake links 404; new link / turn off revoke the old one; users can't see each other's links. Browser test creates and turns off a link |
+| **Add to calendar** on a task with a due date: Google Calendar, Outlook.com, or an `.ics` file (Apple and others). One-off copy. | `src/components/tasks/AddToCalendarMenu.tsx` | Unit tests for the event file and links; browser test checks the Google link |
+
+Both use one builder, `supabase/functions/_shared/ics.ts`: a task with a time is
+a 30-minute event, a date-only task is an all-day event, completed tasks get a
+✓ prefix. No calendar alarms are added (Taskflow's own reminders would ring
+twice otherwise).
+
+**Limits:** one way only (calendar edits don't come back). Google Calendar
+refreshes subscribed calendars on its own schedule (often several hours).
+Repeating tasks show only their current occurrence; the next appears once it's
+created (when you complete the current one). The `.ics` file download hasn't
+been tried on a real iPhone or Android phone; Google Calendar's Android app
+can't open `.ics` files, so use the Google Calendar option there. Not yet tried
+with a real Google/Apple/Outlook account; please add the link once and check.
+
+**Database:** migration `20261215000001_calendar_feed.sql` (additive: new
+table with RLS, owner can only read; `reset_calendar_feed()` /
+`disable_calendar_feed()` generate or remove the token on the server). Applied
+and the `calendar-feed` function deployed on 15 Dec, with your OK.
+
+**Test fix:** "Repeat rules" in `test:tasks` failed because this computer's
+clock runs ~3 s ahead of the database; the check now allows 1 minute. No app
+code changed.
+
+Results: `npm test` 115/115, `test:tasks` 18/18, `test:ui` 19/19 (0 console
+problems), typecheck, lint and build OK.
+
+---
+
 ## Update: in-app reminder sounds (11 Dec 2026)
 
 Edge Functions deployed and their 4 secrets set on 11 Dec (with your OK); each

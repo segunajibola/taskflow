@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Taskflow features</title>
+<!-- Core features, one per image. Render with #today, #calendar, #progress, #repeat,
+     #reminders, #priorities, #search, #install or #dark. Shares features.css with feature.html. -->
+<link rel="stylesheet" href="features.css">
+<style>
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .stat { border: 1.5px solid #e4e4e7; border-radius: 20px; padding: 20px 22px; background: #fff; }
+  .stat .l { display: flex; align-items: center; gap: 8px; font-size: 20px; color: #71717a; }
+  .stat .l svg { width: 20px; height: 20px; }
+  .stat .v { margin-top: 8px; font-size: 44px; font-weight: 700; letter-spacing: -1px; }
+  .sec { margin: 24px 4px 12px; font-size: 22px; font-weight: 700; display: flex; gap: 10px; align-items: baseline; }
+  .sec span { color: #a1a1aa; font-weight: 600; }
+  .tcard { display: flex; align-items: center; gap: 16px; border: 1.5px solid #e4e4e7; border-radius: 18px; padding: 18px 20px; background: #fff; margin-bottom: 10px; }
+  .tcard .t { font-size: 25px; font-weight: 600; }
+  .meta { display: flex; align-items: center; gap: 14px; margin-top: 6px; font-size: 19px; color: #71717a; }
+  .meta span { display: inline-flex; align-items: center; gap: 6px; }
+  .meta svg { width: 18px; height: 18px; }
+  .ring { width: 32px; height: 32px; border-radius: 50%; border: 2.5px solid; flex-shrink: 0; }
+  .p-urgent { color: #dc2626; } .p-high { color: #ea580c; } .p-medium { color: #2563eb; } .p-low { color: #71717a; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: #f4f4f5; border-radius: 14px; padding: 5px; font-size: 21px; font-weight: 600; text-align: center; color: #71717a; }
+  .seg div { padding: 10px 0; border-radius: 10px; }
+  .seg .on { background: #fff; color: #18181b; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+  /* calendar */
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin: 22px 4px 12px; font-size: 26px; font-weight: 700; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+  .cal .dn { font-size: 17px; color: #a1a1aa; font-weight: 600; padding-bottom: 6px; }
+  .cal .d { height: 62px; border-radius: 14px; font-size: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: #27272a; }
+  .cal .d.out { color: #d4d4d8; }
+  .cal .d.sel { background: #18181b; color: #fff; font-weight: 700; }
+  .cal .d.today { outline: 2px solid var(--accent); }
+  .dots { display: flex; gap: 4px; height: 7px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; display: block; }
+
+  /* progress */
+  .chart { margin-top: 18px; border: 1.5px solid #e4e4e7; border-radius: 20px; padding: 22px 24px 16px; background: #fff; }
+  .chart .ttl { font-size: 21px; font-weight: 700; }
+  .bars { margin-top: 18px; height: 230px; display: flex; align-items: flex-end; gap: 16px; }
+  .bars div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; justify-content: flex-end; font-size: 17px; color: #71717a; }
+  .bars i { width: 100%; border-radius: 10px 10px 4px 4px; background: #a78bfa; display: block; }
+  .bars .hi i { background: #7c3aed; }
+
+  /* repeat / reminders lists */
+  .opt { display: flex; align-items: center; gap: 16px; height: 70px; padding: 0 22px; border-radius: 16px; border: 1.5px solid #e4e4e7; background: #fff; font-size: 24px; margin-bottom: 10px; }
+  .opt svg { width: 26px; height: 26px; color: #71717a; }
+  .opt.sel { border-color: var(--accent-strong, #18181b); background: var(--accent-bg, #f4f4f5); font-weight: 600; }
+  .opt.sel svg { color: var(--accent-strong, #18181b); }
+  .opt .x { margin-left: auto; color: #a1a1aa; }
+  .toast { margin-top: 18px; background: #18181b; color: #fafafa; border-radius: 18px; padding: 18px 22px; font-size: 22px; display: flex; align-items: center; gap: 14px; }
+  .toast svg { width: 26px; height: 26px; color: #6ee7b7; }
+  .toast .undo { margin-left: auto; font-weight: 700; color: #fff; }
+
+  /* search */
+  .search { display: flex; align-items: center; gap: 14px; height: 80px; padding: 0 24px; border-radius: 20px; border: 2.5px solid #18181b; background: #fff; font-size: 28px; }
+  .search svg { width: 30px; height: 30px; color: #71717a; }
+  .filters { margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; }
+  mark { background: #fef08a; border-radius: 4px; padding: 0 2px; color: inherit; }
+
+  /* install */
+  .home { width: 640px; border-radius: 48px; padding: 48px 44px 40px; background: linear-gradient(160deg, #312e81, #0f766e); box-shadow: 0 40px 120px rgba(0,0,0,.55), 0 0 0 1.5px rgba(255,255,255,.1); }
+  .apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 34px 26px; }
+  .app-ic { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 18px; color: #fff; }
+  .app-ic i { width: 104px; height: 104px; border-radius: 26px; display: block; opacity: .55; }
+  .app-ic img { width: 104px; height: 104px; border-radius: 26px; box-shadow: 0 0 0 5px var(--accent), 0 12px 36px rgba(0,0,0,.45); }
+  .app-ic.star { font-weight: 700; }
+
+  /* dark mode */
+  .split { display: grid; grid-template-columns: 1fr 1fr; width: 900px; border-radius: 36px; overflow: hidden; box-shadow: 0 40px 120px rgba(0,0,0,.55), 0 0 0 1.5px rgba(255,255,255,.1); }
+  .split > div { padding: 34px 28px; }
+  .split .lt { background: #fafafa; color: #18181b; }
+  .split .dk { background: #09090b; color: #fafafa; }
+  .split .dk .tcard { background: #18181b; border-color: #27272a; }
+  .split .dk .meta { color: #a1a1aa; }
+  .split .cap { font-size: 20px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 18px; display: flex; align-items: center; gap: 8px; }
+  .split .cap svg { width: 22px; height: 22px; }
+  .split .tcard .t { font-size: 22px; }
+</style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="brand">
+    <img src="../../public/pwa-192x192.png" alt="">
+    <div class="name">Taskflow</div>
+    <div class="pill">Feature</div>
+  </div>
+
+  <!-- 1. Today view -->
+  <section class="slide" data-id="today" data-accent="#c4b5fd" data-glow="rgba(167,139,250,.28)">
+    <div class="kicker"><svg viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg> Home</div>
+    <h1>Your whole day,<br><em>at a glance.</em></h1>
+    <p class="sub">See what’s due, what’s late and what you’ve finished the moment you open the app.</p>
+    <div class="stage">
+      <div class="phone">
+        <div class="stat-grid">
+          <div class="stat"><div class="l"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg> Due today</div><div class="v">3</div></div>
+          <div class="stat"><div class="l"><svg viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3z"/><path d="M12 9v4M12 17h.01"/></svg> Overdue</div><div class="v" style="color:#dc2626">1</div></div>
+          <div class="stat"><div class="l"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg> Done today</div><div class="v" style="color:#16a34a">4</div></div>
+          <div class="stat"><div class="l"><svg viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg> This week</div><div class="v">72%</div></div>
+        </div>
+        <div class="sec">Today <span>2</span></div>
+        <div class="tcard"><div class="ring p-high"></div><div><div class="t">Prepare client slides</div><div class="meta"><span>Today, 2:00 PM</span><span class="p-high">High</span><span>Work</span></div></div></div>
+        <div class="tcard" style="margin-bottom:0"><div class="ring p-medium"></div><div><div class="t">Buy groceries</div><div class="meta"><span>Today, 6:00 PM</span><span class="p-medium">Medium</span><span>Home</span></div></div></div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Overdue, Today and Upcoming, grouped for you</span><span></span></footer>
+  </section>
+
+  <!-- 2. Calendar -->
+  <section class="slide" data-id="calendar" data-accent="#93c5fd" data-glow="rgba(96,165,250,.26)">
+    <div class="kicker"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Calendar</div>
+    <h1>Plan your month<br><em>in one look.</em></h1>
+    <p class="sub">Switch between month, week and day to see exactly what’s coming.</p>
+    <div class="stage">
+      <div class="phone" style="padding:28px 30px">
+        <div class="seg"><div class="on">Month</div><div>Week</div><div>Day</div></div>
+        <div class="cal-head"><span>December 2026</span><span class="muted" style="font-size:22px">‹ &nbsp; ›</span></div>
+        <div class="cal" id="cal"></div>
+        <div class="sec" style="margin-top:18px">Friday 11 <span>1 task</span></div>
+        <div class="tcard" style="margin-bottom:0"><div class="ring p-urgent"></div><div><div class="t">Submit tax return</div><div class="meta"><span>5:00 PM</span><span class="p-urgent">Urgent</span></div></div></div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Tap a day to see its tasks</span><span>Month · Week · Day</span></footer>
+  </section>
+
+  <!-- 3. Progress -->
+  <section class="slide" data-id="progress" data-accent="#c4b5fd" data-glow="rgba(139,92,246,.28)">
+    <div class="kicker"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg> Progress</div>
+    <h1>Watch your<br><em>progress grow.</em></h1>
+    <p class="sub">Tasks completed, your on-time rate and your streak, by day, week or month.</p>
+    <div class="stage">
+      <div class="phone" style="padding:28px 30px">
+        <div class="stat-grid" style="grid-template-columns:1fr 1fr 1fr">
+          <div class="stat"><div class="l">Completed</div><div class="v">23</div></div>
+          <div class="stat"><div class="l">On-time rate</div><div class="v" style="color:#16a34a">87%</div></div>
+          <div class="stat"><div class="l"><svg viewBox="0 0 24 24" style="color:#ea580c"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.3 1.6 1.4 2.8 2.5 2.8z"/></svg> Streak</div><div class="v" style="color:#ea580c">6 days</div></div>
+        </div>
+        <div class="chart">
+          <div class="ttl">Completed per day</div>
+          <div class="bars">
+            <div><i style="height:40%"></i>Mon</div><div><i style="height:65%"></i>Tue</div><div><i style="height:30%"></i>Wed</div>
+            <div><i style="height:80%"></i>Thu</div><div class="hi"><i style="height:100%"></i>Fri</div><div><i style="height:50%"></i>Sat</div><div><i style="height:20%"></i>Sun</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Tap <b>Progress</b> in the bottom bar</span><span>Day · Week · Month</span></footer>
+  </section>
+
+  <!-- 4. Repeating tasks -->
+  <section class="slide" data-id="repeat" data-accent="#5eead4" data-glow="rgba(45,212,191,.24)" style="--accent-strong:#0d9488;--accent-bg:#f0fdfa">
+    <div class="kicker"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg> Repeating tasks</div>
+    <h1>Set it once.<br><em>It comes back.</em></h1>
+    <p class="sub">Tick off a repeating task and the next one is scheduled for you, reminders included.</p>
+    <div class="stage">
+      <div class="phone">
+        <div class="opt"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/></svg> Every day</div>
+        <div class="opt"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/></svg> Every weekday</div>
+        <div class="opt sel"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> Every week</div>
+        <div class="opt"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/></svg> Every month</div>
+        <div class="opt" style="margin-bottom:0"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/></svg> Every year</div>
+        <div class="toast"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><div><b>Completed</b><div style="font-size:19px;color:#a1a1aa;margin-top:2px">Next one scheduled (every week)</div></div><span class="undo">Undo</span></div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Choose <b>Repeat</b> when you add a task</span><span>Checklists repeat too</span></footer>
+  </section>
+
+  <!-- 5. Reminders -->
+  <section class="slide" data-id="reminders" data-accent="#fca5a5" data-glow="rgba(248,113,113,.24)" style="--accent-strong:#dc2626;--accent-bg:#fef2f2">
+    <div class="kicker"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6M22 6l-3-3"/></svg> Reminders</div>
+    <h1>Never miss<br><em>a deadline.</em></h1>
+    <p class="sub">Add as many reminders as you need. Your phone gets a notification at each one.</p>
+    <div class="stage">
+      <div class="phone">
+        <div class="tcard"><div class="ring p-urgent"></div><div><div class="t">Pay rent</div><div class="meta"><span>Fri 1 Jan, 9:00 AM</span><span class="p-urgent">Urgent</span><span>Bills</span></div></div></div>
+        <div class="sec" style="justify-content:space-between">Reminders <span style="color:#18181b">+ Add</span></div>
+        <div class="opt sel"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/></svg> 1 day before <span class="x muted" style="font-size:19px;font-weight:400">Thu, 9:00 AM</span></div>
+        <div class="opt sel"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/></svg> 1 hour before <span class="x muted" style="font-size:19px;font-weight:400">Fri, 8:00 AM</span></div>
+        <div class="opt sel" style="margin-bottom:0"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/></svg> At time of task <span class="x muted" style="font-size:19px;font-weight:400">Fri, 9:00 AM</span></div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Or pick any custom date and time</span><span>Up to 10 per task</span></footer>
+  </section>
+
+  <!-- 6. Priorities & categories -->
+  <section class="slide" data-id="priorities" data-accent="#fdba74" data-glow="rgba(249,115,22,.24)">
+    <div class="kicker"><svg viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg> Priorities &amp; categories</div>
+    <h1>Know what<br><em>matters most.</em></h1>
+    <p class="sub">Four priority levels and your own categories keep the important things on top.</p>
+    <div class="stage">
+      <div class="phone">
+        <div class="tcard"><div class="ring p-urgent"></div><div><div class="t">Renew passport</div><div class="meta"><span class="p-urgent">⚑ Urgent</span><span>Personal</span></div></div></div>
+        <div class="tcard"><div class="ring p-high"></div><div><div class="t">Finish quarterly report</div><div class="meta"><span class="p-high">⚑ High</span><span>Work</span></div></div></div>
+        <div class="tcard"><div class="ring p-medium"></div><div><div class="t">Book dentist</div><div class="meta"><span class="p-medium">⚑ Medium</span><span>Health</span></div></div></div>
+        <div class="tcard"><div class="ring p-low"></div><div><div class="t">Clean out the garage</div><div class="meta"><span class="p-low">⚑ Low</span><span>Home</span></div></div></div>
+        <div class="chips" style="margin-top:10px"><span class="chip"># Work</span><span class="chip"># Home</span><span class="chip"># Health</span><span class="chip"># Personal</span></div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Manage categories in <b>Settings</b></span><span>Urgent · High · Medium · Low</span></footer>
+  </section>
+
+  <!-- 7. Search & filters -->
+  <section class="slide" data-id="search" data-accent="#fde047" data-glow="rgba(250,204,21,.22)">
+    <div class="kicker"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> Search &amp; filters</div>
+    <h1>Find anything<br><em>in seconds.</em></h1>
+    <p class="sub">Search titles and notes, then filter by status, priority or category.</p>
+    <div class="stage">
+      <div class="phone">
+        <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>invoice<span class="caret"></span></div>
+        <div class="filters">
+          <span class="chip" style="background:#18181b;color:#fff;border-color:#18181b">To do</span>
+          <span class="chip">Completed</span><span class="chip">Archived</span><span class="chip">Everything</span>
+        </div>
+        <div class="sec">2 results</div>
+        <div class="tcard"><div class="ring p-urgent"></div><div><div class="t">Send <mark>invoice</mark> to client</div><div class="meta"><span>Mon, 10:00 AM</span><span class="p-urgent">Urgent</span><span>Work</span></div></div></div>
+        <div class="tcard" style="margin-bottom:0"><div class="ring p-low"></div><div><div class="t">File last month’s receipts</div><div class="meta"><span>Notes: match each <mark>invoice</mark></span></div></div></div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Go to <b>All tasks</b></span><span>Sort by due date or newest</span></footer>
+  </section>
+
+  <!-- 8. Install as an app -->
+  <section class="slide" data-id="install" data-accent="#a5f3fc" data-glow="rgba(34,211,238,.24)">
+    <div class="kicker"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg> Install the app</div>
+    <h1>Your tasks,<br><em>one tap away.</em></h1>
+    <p class="sub">Add Taskflow to your home screen. It opens like an app, even without a connection.</p>
+    <div class="stage">
+      <div class="home">
+        <div class="apps">
+          <div class="app-ic"><i style="background:#f472b6"></i>Photos</div>
+          <div class="app-ic"><i style="background:#60a5fa"></i>Mail</div>
+          <div class="app-ic"><i style="background:#34d399"></i>Maps</div>
+          <div class="app-ic"><i style="background:#fbbf24"></i>Notes</div>
+          <div class="app-ic"><i style="background:#a78bfa"></i>Music</div>
+          <div class="app-ic star"><img src="../../public/pwa-192x192.png" alt="">Taskflow</div>
+          <div class="app-ic"><i style="background:#fb923c"></i>Camera</div>
+          <div class="app-ic"><i style="background:#94a3b8"></i>Settings</div>
+        </div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Tap <b>Install</b> in the app · iPhone: Share → <b>Add to Home Screen</b></span><span></span></footer>
+  </section>
+
+  <!-- 9. Dark mode -->
+  <section class="slide" data-id="dark" data-accent="#e4e4e7" data-glow="rgba(228,228,231,.14)">
+    <div class="kicker"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg> Light &amp; dark</div>
+    <h1>Easy on the eyes,<br><em>day or night.</em></h1>
+    <p class="sub">Choose light, dark, or follow your phone’s setting.</p>
+    <div class="stage">
+      <div class="split">
+        <div class="lt">
+          <div class="cap"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg> Light</div>
+          <div class="tcard"><div class="ring p-high"></div><div><div class="t">Morning workout</div><div class="meta"><span>7:00 AM</span></div></div></div>
+          <div class="tcard"><div class="ring p-medium"></div><div><div class="t">Team call</div><div class="meta"><span>10:30 AM</span></div></div></div>
+          <div class="tcard" style="margin-bottom:0"><div class="ring p-low"></div><div><div class="t">Read 20 pages</div><div class="meta"><span>Tonight</span></div></div></div>
+        </div>
+        <div class="dk">
+          <div class="cap"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg> Dark</div>
+          <div class="tcard"><div class="ring p-high"></div><div><div class="t">Morning workout</div><div class="meta"><span>7:00 AM</span></div></div></div>
+          <div class="tcard"><div class="ring p-medium"></div><div><div class="t">Team call</div><div class="meta"><span>10:30 AM</span></div></div></div>
+          <div class="tcard" style="margin-bottom:0"><div class="ring p-low"></div><div><div class="t">Read 20 pages</div><div class="meta"><span>Tonight</span></div></div></div>
+        </div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Settings → <b>Appearance</b></span><span>Light · Dark · System</span></footer>
+  </section>
+
+  <script>
+    const id = location.hash.slice(1) || 'today'
+    const slide = document.querySelector(`.slide[data-id="${id}"]`)
+    slide.classList.add('on')
+    document.body.style.setProperty('--accent', slide.dataset.accent)
+    document.body.style.setProperty('--glow', slide.dataset.glow)
+
+    // December 2026 starts on a Tuesday; weeks start on Monday.
+    const cal = document.getElementById('cal')
+    for (const d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) cal.insertAdjacentHTML('beforeend', `<div class="dn">${d}</div>`)
+    const dots = { 3: ['#2563eb'], 7: ['#ea580c', '#2563eb'], 11: ['#dc2626'], 14: ['#71717a'], 18: ['#ea580c'], 22: ['#2563eb', '#71717a'], 24: ['#dc2626'], 25: ['#ea580c', '#2563eb', '#71717a'], 29: ['#2563eb'] }
+    const cells = [30, ...Array.from({ length: 31 }, (_, i) => i + 1), 1, 2, 3]
+    cells.forEach((n, i) => {
+      const out = i === 0 || i > 31
+      const cls = ['d', out && 'out', !out && n === 11 && 'sel'].filter(Boolean).join(' ')
+      const dd = (!out && dots[n]) || []
+      cal.insertAdjacentHTML('beforeend', `<div class="${cls}">${n}<span class="dots">${dd.map((c) => `<i style="background:${c}"></i>`).join('')}</span></div>`)
+    })
+  </script>
+</body>
+</html>

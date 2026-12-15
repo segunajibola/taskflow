@@ -15,3 +15,8 @@ verify_jwt = true
 # notification. Authenticated by the signed token in the request instead of
 # a user JWT (the service worker has no login session).
 verify_jwt = false
+
+[functions.calendar-feed]
+# Fetched by calendar apps (Google, Apple, Outlook), which can't log in.
+# Authenticated by the random token in the URL (public.calendar_feeds).
+verify_jwt = false

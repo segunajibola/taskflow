@@ -5,7 +5,21 @@ export type Database = {
   
   "public": {
           Tables: {
-            "categories": {
+            "calendar_feeds": {
+                  Row: {
+                    "created_at": string,"last_fetched_at": string | null,"token": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"last_fetched_at"?: string | null,"token": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"last_fetched_at"?: string | null,"token"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"categories": {
                   Row: {
                     "created_at": string,"id": string,"name": string,"user_id": string
                   }
@@ -155,6 +169,9 @@ isOneToOne: false
 "configure_reminder_cron":
 { Args: { "p_cron_secret": string,"p_functions_url": string }; Returns: undefined
                            },
+"disable_calendar_feed":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "invoke_send_reminders":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -166,6 +183,9 @@ isOneToOne: false
                            },
 "register_push_subscription":
 { Args: { "p_subscription": Json,"p_user_agent"?: string }; Returns: string
+                           },
+"reset_calendar_feed":
+{ Args: Record<PropertyKey, never>; Returns: string
                            }
           }
           Enums: {

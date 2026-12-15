@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Taskflow: calendar sync</title>
+<!-- Two images for calendar sync. Render with #spotlight or #howto. -->
+<link rel="stylesheet" href="features.css">
+<style>
+  /* a little tighter than the one-screen features: these carry more content */
+  .kicker { margin-top: 44px; }
+  h1 { font-size: 72px; }
+  .sub { margin-top: 18px; font-size: 26px; }
+  .stage { margin: 32px 0 28px; }
+
+  /* calendar mock-up */
+  .cal-head { display: flex; align-items: center; justify-content: space-between; }
+  .cal-head .m { font-size: 32px; font-weight: 700; }
+  .cal-src { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 600; color: #0f766e; background: #ccfbf1; border-radius: 999px; padding: 8px 16px; }
+  .cal-src i { width: 12px; height: 12px; border-radius: 50%; background: #0d9488; display: block; }
+  .days { margin-top: 16px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; text-align: center; }
+  .day { border-radius: 16px; padding: 10px 0; font-size: 19px; color: #71717a; }
+  .day b { display: block; font-size: 30px; color: #18181b; margin-top: 2px; }
+  .day.today { background: #0d9488; color: #ccfbf1; }
+  .day.today b { color: #fff; }
+  .allday { margin-top: 16px; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 14px; background: #ccfbf1; color: #115e59; font-size: 23px; font-weight: 600; }
+  .allday small { margin-left: auto; font-size: 18px; font-weight: 600; color: #0f766e; }
+  .slots { margin-top: 16px; display: flex; flex-direction: column; }
+  .slot { display: grid; grid-template-columns: 92px 1fr; align-items: start; min-height: 78px; border-top: 1.5px solid #f4f4f5; }
+  .slot .h { font-size: 19px; color: #a1a1aa; padding-top: 8px; }
+  .ev { margin: 7px 0; padding: 11px 18px; border-radius: 14px; border-left: 6px solid #0d9488; background: #f0fdfa; }
+  .ev h4 { font-size: 24px; font-weight: 700; color: #134e4a; }
+  .ev p { font-size: 18px; color: #0f766e; margin-top: 3px; }
+  .ev.done { border-left-color: #a1a1aa; background: #f4f4f5; }
+  .ev.done h4 { color: #71717a; }
+  .ev.done p { color: #a1a1aa; }
+  .perks { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 860px; }
+  .perk { display: flex; align-items: center; gap: 14px; padding: 15px 22px; border-radius: 18px; background: rgba(255,255,255,.06); border: 1.5px solid rgba(255,255,255,.08); font-size: 23px; color: #e4e4e7; }
+  .perk svg { width: 28px; height: 28px; color: var(--accent); flex-shrink: 0; }
+
+  /* how-to steps */
+  .steps { display: flex; flex-direction: column; gap: 14px; width: 936px; }
+  .step { display: flex; gap: 26px; align-items: flex-start; padding: 22px 30px; border-radius: 26px; background: rgba(255,255,255,.06); border: 1.5px solid rgba(255,255,255,.09); }
+  .num { width: 58px; height: 58px; border-radius: 50%; background: var(--accent); color: #0b0b0d; font-size: 30px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .step h3 { font-size: 30px; font-weight: 700; letter-spacing: -.3px; }
+  .step p { margin-top: 6px; font-size: 22px; line-height: 1.4; color: #a1a1aa; }
+  .step p b { color: #e4e4e7; font-weight: 600; }
+  .ui { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; margin-right: 10px; height: 48px; padding: 0 18px; border-radius: 12px; background: #fafafa; color: #18181b; font-size: 20px; font-weight: 600; }
+  .ui.dark { background: #18181b; color: #fafafa; border: 1.5px solid #3f3f46; }
+  .ui svg { width: 20px; height: 20px; }
+  .single { border-style: dashed; }
+  .single .num { background: transparent; color: var(--accent); border: 2.5px solid var(--accent); }
+  .single .num svg { width: 28px; height: 28px; }
+</style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="brand">
+    <img src="../../public/pwa-192x192.png" alt="">
+    <div class="name">Taskflow</div>
+    <div class="pill">New feature</div>
+  </div>
+
+  <!-- 1. Spotlight -->
+  <section class="slide" data-id="spotlight">
+    <div class="kicker"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg> Calendar sync</div>
+    <h1>Your tasks,<br><em>in your calendar.</em></h1>
+    <p class="sub">See Taskflow tasks next to your meetings in Google, Apple or Outlook Calendar, kept up to date for you.</p>
+    <div class="stage" style="flex-direction:column">
+      <div class="phone" style="width:800px;padding:30px 32px 18px">
+        <div class="cal-head">
+          <div class="m">December</div>
+          <div class="cal-src"><i></i> Taskflow</div>
+        </div>
+        <div class="days">
+          <div class="day">Mon<b>14</b></div>
+          <div class="day today">Tue<b>15</b></div>
+          <div class="day">Wed<b>16</b></div>
+          <div class="day">Thu<b>17</b></div>
+          <div class="day">Fri<b>18</b></div>
+        </div>
+        <div class="allday">Pay electricity bill <small>All day</small></div>
+        <div class="slots">
+          <div class="slot"><span class="h">9 AM</span><div class="ev"><h4>Team meeting</h4><p>9:00 – 9:30 · High priority</p></div></div>
+          <div class="slot"><span class="h">1 PM</span><div class="ev done"><h4>✓ Buy groceries</h4><p>Completed in Taskflow</p></div></div>
+          <div class="slot"><span class="h">6 PM</span><div class="ev"><h4>Gym</h4><p>6:00 – 6:30 · Health</p></div></div>
+        </div>
+      </div>
+      <div class="perks">
+        <div class="perk"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg> Updates by itself</div>
+        <div class="perk"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg> Timed and all-day tasks</div>
+        <div class="perk"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Private link, only yours</div>
+        <div class="perk"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Or add just one task</div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Settings → <b>Calendar</b></span><span>Google · Apple · Outlook</span></footer>
+  </section>
+
+  <!-- 2. How to use it -->
+  <section class="slide" data-id="howto">
+    <div class="kicker"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Calendar sync · how to</div>
+    <h1>Set it up<br><em>in 3 steps.</em></h1>
+    <p class="sub">Do this once. After that, new and changed tasks show up on their own.</p>
+    <div class="stage">
+      <div class="steps">
+        <div class="step">
+          <div class="num">1</div>
+          <div>
+            <h3>Open Settings → Calendar</h3>
+            <p>Tap the button to make your private link.</p>
+            <span class="ui dark"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M12 14v4M10 16h4"/></svg> Create calendar link</span>
+          </div>
+        </div>
+        <div class="step">
+          <div class="num">2</div>
+          <div>
+            <h3>Pick your calendar</h3>
+            <p>On Android, finish on the Google Calendar website that opens. For <b>Outlook</b>, copy the link and use “Add calendar → From URL”.</p>
+            <span class="ui">Google Calendar</span><span class="ui">Apple Calendar</span><span class="ui"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy link</span>
+          </div>
+        </div>
+        <div class="step">
+          <div class="num">3</div>
+          <div>
+            <h3>That’s it</h3>
+            <p>Tasks with a due date appear in your calendar. Change them in Taskflow; Google catches up within a few hours, Apple and Outlook sooner.</p>
+          </div>
+        </div>
+        <div class="step single">
+          <div class="num"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+          <div>
+            <h3>Just one task?</h3>
+            <p>Open the task and tap <b>Add to calendar</b>, then choose Google Calendar, Outlook.com, or <b>Apple or other (.ics file)</b>. It’s a one-off copy.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Keep your link private</span><span>Leaked? Tap <b>New link</b></span></footer>
+  </section>
+
+  <script>
+    const id = location.hash.slice(1) || 'spotlight'
+    document.querySelector(`.slide[data-id="${id}"]`).classList.add('on')
+    document.body.style.setProperty('--accent', '#5eead4')
+    document.body.style.setProperty('--glow', 'rgba(45,212,191,.26)')
+  </script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 
 import { PageHeader } from '@/components/layout/PageHeader'
+import { CalendarSync } from '@/components/settings/CalendarSync'
 import { CategoryManager } from '@/components/settings/CategoryManager'
 import { NotificationSettings } from '@/components/settings/NotificationSettings'
 import { ReminderSounds } from '@/components/settings/ReminderSounds'
@@ -85,6 +86,10 @@ export default function SettingsPage() {
 
         <Section title="Reminder sounds">
           <ReminderSounds />
+        </Section>
+
+        <Section title="Calendar">
+          <CalendarSync />
         </Section>
 
         <Section title="Categories">
