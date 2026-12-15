@@ -98,6 +98,8 @@ self.addEventListener('push', (event) => {
           for (const client of visible) client.postMessage({ type: 'REMINDER_DUE', taskId })
         }
       }
+      // Someone sent a task: open copies of the app reload their list.
+      if (payload.tag?.startsWith('shared-')) await notifyApp()
       await self.registration.showNotification(payload.title, options)
     })(),
   )

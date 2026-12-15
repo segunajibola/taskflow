@@ -13,6 +13,34 @@ job. It takes about 10 minutes; see section G.
 
 ---
 
+## Update: People — invite, send a task, nudge (15 Dec 2026)
+
+| What | Where | Verified |
+|---|---|---|
+| **Invite link** (one use, 7 days, max 20 open): share or copy from People. Opening it signed out shows "Ada invited you to Taskflow", is remembered through sign-up / log in, then "Connect". | `src/pages/PeoplePage.tsx`, `src/pages/InvitePage.tsx`, `create_invite` / `invite_info` / `accept_invite` | Live tests (own link, reused, expired, unknown); browser test |
+| **Connections**: list, "Allow reminders from …" (mute), remove (both ways). | `connections` table, `my_connections`, `remove_connection` | Live tests incl. users can't create or redirect connections |
+| **Send a task**: title, date, time, reminder, priority, repeat, note. Goes straight onto their list as **their** task ("From Ada"); only they can edit, complete or delete it. Repeats keep "From Ada". Max 50 a day per person. | `SendTaskDialog.tsx`, `send_task()`, `tasks.sent_by` | Live tests: sender can't read, edit, delete the task or its reminders; nobody can fake/change `sent_by` |
+| **Sender sees done / not done** for tasks they sent (nothing else), while connected. | `my_sent_tasks()` | Live test checks the exact fields returned |
+| **Nudge**: "Ada reminded you" push with Done / Snooze, once an hour per task, not when done or muted. | function `share`, `claim_nudge()`, `nudges` table | Live tests through the deployed function (auth, limit, mute, done, wrong sender, removed) |
+| **Push when a task arrives**: "Ada sent you a task", Done / Snooze; open app refreshes its list. | function `share`, `src/sw.ts` | Function returns OK and logs it; **real phone delivery not tested** |
+
+Where: desktop sidebar → People; on phones Settings → People.
+
+**Limits / notes:** the sender picks date and time in *their* time zone (shown in the form);
+fine when both are in the same zone. Senders aren't told when a task is deleted (it just
+disappears from their list). Removing someone keeps tasks already sent on each list.
+
+**Database:** migration `20261215000002_people_sharing.sql` (additive; also re-creates
+`tasks_spawn_next_occurrence` to copy `sent_by`, widens `notification_logs.kind`).
+Applied and `share` deployed on 15 Dec with your OK.
+
+Results: `npm test` 120/120, `test:tasks` 21/21, `test:ui` 22/22 twice (0 console
+problems), typecheck, lint, build OK. One earlier `test:ui` run (while a People step was
+failing because of a test mistake) also failed the logout storage check; it didn't repeat
+in two full runs after the fix, and People data is never written to the offline copy.
+
+---
+
 ## Update: landing page for first-time visitors (15 Dec 2026)
 
 From user feedback: newcomers used to land straight on the login form.

@@ -1,4 +1,4 @@
-import { BarChart3, CalendarDays, Home, ListChecks, Settings, type LucideIcon } from 'lucide-react'
+import { BarChart3, CalendarDays, Home, ListChecks, Settings, Users, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   to: string
@@ -18,5 +18,7 @@ export const NAV_ITEMS: NavItem[] = [
 export const SIDEBAR_ITEMS: NavItem[] = [
   NAV_ITEMS[0]!,
   { to: '/tasks', label: 'All tasks', icon: ListChecks },
-  ...NAV_ITEMS.slice(1),
+  ...NAV_ITEMS.slice(1, 3),
+  { to: '/people', label: 'People', icon: Users },
+  NAV_ITEMS[3]!,
 ]

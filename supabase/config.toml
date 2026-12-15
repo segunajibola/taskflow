@@ -20,3 +20,7 @@ verify_jwt = false
 # Fetched by calendar apps (Google, Apple, Outlook), which can't log in.
 # Authenticated by the random token in the URL (public.calendar_feeds).
 verify_jwt = false
+
+[functions.share]
+# Called from the People screen by a signed-in user.
+verify_jwt = true

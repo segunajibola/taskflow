@@ -33,6 +33,34 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"connections": {
+                  Row: {
+                    "created_at": string,"friend_id": string,"muted": boolean,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"friend_id": string,"muted"?: boolean,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"friend_id"?: string,"muted"?: boolean,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"invites": {
+                  Row: {
+                    "created_at": string,"expires_at": string,"inviter_id": string,"token": string,"used_at": string | null,"used_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"expires_at"?: string,"inviter_id": string,"token": string,"used_at"?: string | null,"used_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"expires_at"?: string,"inviter_id"?: string,"token"?: string,"used_at"?: string | null,"used_by"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"notification_logs": {
                   Row: {
                     "error": string | null,"id": string,"kind": string,"reminder_id": string | null,"sent_at": string,"status": Database["public"]['Enums']["notification_status"],"user_id": string
@@ -50,6 +78,26 @@ export type Database = {
       columns: ["reminder_id"]
 isOneToOne: false
       referencedRelation: "reminders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"nudges": {
+                  Row: {
+                    "id": string,"recipient_id": string,"sender_id": string,"sent_at": string,"task_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"recipient_id": string,"sender_id": string,"sent_at"?: string,"task_id": string
+                  }
+                  Update: {
+                    "id"?: string,"recipient_id"?: string,"sender_id"?: string,"sent_at"?: string,"task_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "nudges_task_id_fkey"
+      columns: ["task_id"]
+isOneToOne: false
+      referencedRelation: "tasks"
       referencedColumns: ["id"]
     }
                   ]
@@ -123,14 +171,14 @@ isOneToOne: false
                   ]
                 },"tasks": {
                   Row: {
-                    "category_id": string | null,"completed_at": string | null,"created_at": string,"description": string | null,"due_at": string | null,"id": string,"next_task_id": string | null,"priority": Database["public"]['Enums']["task_priority"],"reminder_sound": string | null,"repeat_rule": string | null,"status": Database["public"]['Enums']["task_status"],"title": string,"updated_at": string,"user_id": string
+                    "category_id": string | null,"completed_at": string | null,"created_at": string,"description": string | null,"due_at": string | null,"id": string,"next_task_id": string | null,"priority": Database["public"]['Enums']["task_priority"],"reminder_sound": string | null,"repeat_rule": string | null,"sent_by": string | null,"status": Database["public"]['Enums']["task_status"],"title": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "category_id"?: string | null,"completed_at"?: string | null,"created_at"?: string,"description"?: string | null,"due_at"?: string | null,"id"?: string,"next_task_id"?: string | null,"priority"?: Database["public"]['Enums']["task_priority"],"reminder_sound"?: string | null,"repeat_rule"?: string | null,"status"?: Database["public"]['Enums']["task_status"],"title": string,"updated_at"?: string,"user_id"?: string
+                    "category_id"?: string | null,"completed_at"?: string | null,"created_at"?: string,"description"?: string | null,"due_at"?: string | null,"id"?: string,"next_task_id"?: string | null,"priority"?: Database["public"]['Enums']["task_priority"],"reminder_sound"?: string | null,"repeat_rule"?: string | null,"sent_by"?: string | null,"status"?: Database["public"]['Enums']["task_status"],"title": string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "category_id"?: string | null,"completed_at"?: string | null,"created_at"?: string,"description"?: string | null,"due_at"?: string | null,"id"?: string,"next_task_id"?: string | null,"priority"?: Database["public"]['Enums']["task_priority"],"reminder_sound"?: string | null,"repeat_rule"?: string | null,"status"?: Database["public"]['Enums']["task_status"],"title"?: string,"updated_at"?: string,"user_id"?: string
+                    "category_id"?: string | null,"completed_at"?: string | null,"created_at"?: string,"description"?: string | null,"due_at"?: string | null,"id"?: string,"next_task_id"?: string | null,"priority"?: Database["public"]['Enums']["task_priority"],"reminder_sound"?: string | null,"repeat_rule"?: string | null,"sent_by"?: string | null,"status"?: Database["public"]['Enums']["task_status"],"title"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -153,8 +201,16 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "apply_notification_action":
+            "accept_invite":
+{ Args: { "p_token": string }; Returns: {
+              "friend_id": string,"friend_name": string
+            }[]
+                           },
+"apply_notification_action":
 { Args: { "p_action": string,"p_snooze_minutes"?: number,"p_task_id": string,"p_user_id": string }; Returns: string
+                           },
+"are_connected":
+{ Args: { "p_a": string,"p_b": string }; Returns: boolean
                            },
 "claim_daily_summaries":
 { Args: { "batch_size"?: number,"p_only_user"?: string }; Returns: {
@@ -166,11 +222,27 @@ isOneToOne: false
               "attempts": number,"due_at": string,"notifications_enabled": boolean,"remind_at": string,"reminder_id": string,"task_id": string,"task_title": string,"timezone": string,"user_id": string
             }[]
                            },
+"claim_nudge":
+{ Args: { "p_task": string }; Returns: {
+              "due_at": string,"notifications_enabled": boolean,"recipient_id": string,"sender_name": string,"task_title": string,"timezone": string
+            }[]
+                           },
 "configure_reminder_cron":
 { Args: { "p_cron_secret": string,"p_functions_url": string }; Returns: undefined
                            },
+"create_invite":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "disable_calendar_feed":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"display_name":
+{ Args: { "p_user": string }; Returns: string
+                           },
+"invite_info":
+{ Args: { "p_token": string }; Returns: {
+              "inviter_name": string,"status": string
+            }[]
                            },
 "invoke_send_reminders":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -178,14 +250,30 @@ isOneToOne: false
 "is_valid_timezone":
 { Args: { "tz": string }; Returns: boolean
                            },
+"my_connections":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "created_at": string,"friend_id": string,"muted": boolean,"name": string
+            }[]
+                           },
+"my_sent_tasks":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "created_at": string,"done": boolean,"due_at": string,"id": string,"last_nudged_at": string,"recipient_id": string,"recipient_name": string,"title": string
+            }[]
+                           },
 "next_occurrence":
 { Args: { "p_due": string,"p_rule": string,"p_tz": string }; Returns: string
                            },
 "register_push_subscription":
 { Args: { "p_subscription": Json,"p_user_agent"?: string }; Returns: string
                            },
+"remove_connection":
+{ Args: { "p_friend": string }; Returns: undefined
+                           },
 "reset_calendar_feed":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"send_task":
+{ Args: { "p_description"?: string,"p_due_at"?: string,"p_priority"?: Database["public"]['Enums']["task_priority"],"p_remind_at"?: (string)[],"p_repeat_rule"?: string,"p_title": string,"p_to": string }; Returns: string
                            }
           }
           Enums: {

@@ -124,6 +124,8 @@ export function applyOp(list: TaskWithReminders[], op: QueuedOp): TaskWithRemind
         ...op.task,
         // Ops queued by an older version of the app have no sound field.
         reminder_sound: op.task.reminder_sound ?? null,
+        // Tasks made on this device are never 'sent by' someone else.
+        sent_by: null,
         user_id: op.userId,
         status: 'pending',
         completed_at: null,
@@ -195,6 +197,8 @@ export function normaliseTask(t: Omit<TaskWithReminders, 'subtasks'> & { subtask
     ...t,
     // Offline copies saved before reminder sounds existed have no such field.
     reminder_sound: t.reminder_sound ?? null,
+    // Offline copies saved before People existed have no sent_by.
+    sent_by: t.sent_by ?? null,
     reminders: t.reminders ?? [],
     subtasks: sortSubtasks(t.subtasks ?? []),
   }

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Taskflow: People</title>
+<!-- Two images for People. Render with #spotlight or #howto. -->
+<link rel="stylesheet" href="features.css">
+<style>
+  .kicker { margin-top: 44px; }
+  h1 { font-size: 72px; }
+  .sub { margin-top: 18px; font-size: 26px; }
+  .stage { margin: 30px 0 26px; flex-direction: column; gap: 22px; }
+
+  .notif { width: 860px; }
+  .notif .act.hl { background: var(--accent); color: #0b0b0d; }
+  .sent { width: 860px; background: #fafafa; color: #18181b; border-radius: 30px; padding: 26px 30px;
+    box-shadow: 0 40px 120px rgba(0,0,0,.55), 0 0 0 1.5px rgba(255,255,255,.08); }
+  .sent .hd { font-size: 18px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #71717a; }
+  .srow { display: flex; align-items: center; gap: 18px; padding: 16px 0; border-bottom: 1.5px solid #f4f4f5; }
+  .srow:last-child { border-bottom: 0; padding-bottom: 4px; }
+  .srow .ck { width: 34px; height: 34px; border-radius: 50%; border: 2.5px solid #a1a1aa; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .srow .ck.on { background: #16a34a; border-color: #16a34a; color: #fff; }
+  .srow .ck svg { width: 20px; height: 20px; stroke-width: 3; }
+  .srow .t { flex: 1; min-width: 0; }
+  .srow h4 { font-size: 26px; font-weight: 600; }
+  .srow h4.done { color: #a1a1aa; text-decoration: line-through; }
+  .srow p { font-size: 19px; color: #71717a; margin-top: 2px; }
+  .nudge { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 20px; border-radius: 14px; border: 1.5px solid #e4e4e7; background: #fff; font-size: 21px; font-weight: 600; }
+  .nudge svg { width: 22px; height: 22px; }
+  .tagdone { font-size: 19px; font-weight: 700; color: #16a34a; }
+  .perks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 860px; }
+  .perk { display: flex; align-items: center; gap: 14px; padding: 15px 22px; border-radius: 18px; background: rgba(255,255,255,.06); border: 1.5px solid rgba(255,255,255,.08); font-size: 22px; color: #e4e4e7; }
+  .perk svg { width: 26px; height: 26px; color: var(--accent); flex-shrink: 0; }
+
+  .steps { display: flex; flex-direction: column; gap: 14px; width: 936px; }
+  .step { display: flex; gap: 26px; align-items: flex-start; padding: 22px 30px; border-radius: 26px; background: rgba(255,255,255,.06); border: 1.5px solid rgba(255,255,255,.09); }
+  .num { width: 58px; height: 58px; border-radius: 50%; background: var(--accent); color: #0b0b0d; font-size: 30px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .num svg { width: 28px; height: 28px; }
+  .step h3 { font-size: 30px; font-weight: 700; letter-spacing: -.3px; }
+  .step p { margin-top: 6px; font-size: 22px; line-height: 1.4; color: #a1a1aa; }
+  .step p b { color: #e4e4e7; font-weight: 600; }
+  .ui { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; margin-right: 10px; height: 48px; padding: 0 18px; border-radius: 12px; background: #fafafa; color: #18181b; font-size: 20px; font-weight: 600; }
+  .ui.dark { background: #18181b; color: #fafafa; border: 1.5px solid #3f3f46; }
+  .ui svg { width: 20px; height: 20px; }
+  .extra { border-style: dashed; }
+  .extra .num { background: transparent; color: var(--accent); border: 2.5px solid var(--accent); }
+</style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="brand">
+    <img src="../../public/pwa-192x192.png" alt="">
+    <div class="name">Taskflow</div>
+    <div class="pill">New feature</div>
+  </div>
+
+  <!-- 1. Spotlight -->
+  <section class="slide" data-id="spotlight">
+    <div class="kicker"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> People</div>
+    <h1>Send a task.<br><em>Nudge if they forget.</em></h1>
+    <p class="sub">Invite someone, put a task on their list, and see when it’s done. Only they can tick it off.</p>
+    <div class="stage">
+      <div class="notif">
+        <div class="app"><img src="../../public/pwa-192x192.png" alt=""> Taskflow · now</div>
+        <h3>Ada reminded you</h3>
+        <p>Take your medicine · Due today at 20:00</p>
+        <div class="actions">
+          <div class="act hl"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> Done</div>
+          <div class="act"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/></svg> Snooze 10 min</div>
+        </div>
+      </div>
+      <div class="sent">
+        <div class="hd">Tasks you sent</div>
+        <div class="srow">
+          <div class="ck"></div>
+          <div class="t"><h4>Take your medicine</h4><p>To Grace · Today, 8:00 PM</p></div>
+          <div class="nudge"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg> Nudge</div>
+        </div>
+        <div class="srow">
+          <div class="ck on"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div>
+          <div class="t"><h4 class="done">Pick up the parcel</h4><p>To Grace · Today, 6:00 PM</p></div>
+          <div class="tagdone">Done</div>
+        </div>
+      </div>
+      <div class="perks">
+        <div class="perk"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Only they can tick it off</div>
+        <div class="perk"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Nudge once an hour</div>
+        <div class="perk"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> See done or not, nothing else</div>
+        <div class="perk"><svg viewBox="0 0 24 24"><path d="M8.7 3A6 6 0 0 1 18 8c0 2.3.3 4.1.8 5.6"/><path d="M17 17H3s3-2 3-9a4.7 4.7 0 0 1 .3-1.7"/><path d="M2 2l20 20"/></svg> Mute reminders any time</div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Settings → <b>People</b></span><span>Invite with a link</span></footer>
+  </section>
+
+  <!-- 2. How to use it -->
+  <section class="slide" data-id="howto">
+    <div class="kicker"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg> People · how to</div>
+    <h1>Connect and send<br><em>in 3 steps.</em></h1>
+    <p class="sub">Works with anyone who has Taskflow, or signs up from your link.</p>
+    <div class="stage">
+      <div class="steps">
+        <div class="step">
+          <div class="num">1</div>
+          <div>
+            <h3>Invite them</h3>
+            <p>Open <b>Settings → People</b> (on a computer, <b>People</b> in the sidebar) and share the link on WhatsApp, SMS or email.</p>
+            <span class="ui dark"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg> Create invite link</span><span class="ui">Share link</span>
+          </div>
+        </div>
+        <div class="step">
+          <div class="num">2</div>
+          <div>
+            <h3>They tap Connect</h3>
+            <p>They open the link, sign up or log in, then tap <b>Connect</b>. Each link works once and lasts 7 days.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="num">3</div>
+          <div>
+            <h3>Send a task</h3>
+            <p>Next to their name, tap <b>Send a task</b>. Add the time and a reminder. It lands on their list and their phone.</p>
+          </div>
+        </div>
+        <div class="step extra">
+          <div class="num"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
+          <div>
+            <h3>Did they forget?</h3>
+            <p>Under <b>Tasks you sent</b>, tap <b>Nudge</b> to remind them (once an hour). When they tick it off, you’ll see <b>Done</b>.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Got one? It says <b>From Ada</b></span><span>Too many? Turn off <b>Allow reminders</b></span></footer>
+  </section>
+
+  <script>
+    const id = location.hash.slice(1) || 'spotlight'
+    document.querySelector(`.slide[data-id="${id}"]`).classList.add('on')
+    document.body.style.setProperty('--accent', '#fcd34d')
+    document.body.style.setProperty('--glow', 'rgba(251,191,36,.22)')
+  </script>
+</body>
+</html>

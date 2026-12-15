@@ -65,6 +65,8 @@ const problems: string[] = []
 const steps: string[] = []
 const procs: ChildProcess[] = []
 let userId = ''
+let graceId = ''
+let inviteLink = ''
 
 // ------------------------------------------------------------------ CDP
 class Page {
@@ -594,6 +596,63 @@ async function main() {
     await page.waitFor(`!document.querySelector('[role=dialog]')`, 'dialog closes')
   })
 
+  await step('People: invite link, send a task, nudge, and "From …" on a task someone sent you', async () => {
+    // A second person, already connected to Ada.
+    const { data: g, error } = await admin.auth.admin.createUser({
+      email: `taskflow-ui-grace-${Date.now().toString(36)}@example.com`,
+      password: `Grace-${Date.now()}-x9`,
+      email_confirm: true,
+      user_metadata: { full_name: 'Grace Hopper', timezone: 'Africa/Lagos' },
+    })
+    if (error) throw error
+    graceId = g.user.id
+    const link = await admin.from('connections').insert([
+      { user_id: userId, friend_id: graceId },
+      { user_id: graceId, friend_id: userId },
+    ])
+    if (link.error) throw link.error
+
+    await page.goto('/people')
+    await page.waitFor(byText('button', 'Create invite link'), 'people page')
+    await page.click(byText('button', 'Create invite link'))
+    await page.waitFor(`/\\/invite\\/[0-9a-f]{32}$/.test(document.querySelector('#invite-link')?.value ?? '')`, 'invite link')
+    inviteLink = await page.eval<string>(`document.querySelector('#invite-link').value`)
+    await page.waitFor(`document.body.innerText.includes('Grace Hopper')`, 'connection listed')
+    await page.screenshot('12a-people-mobile')
+
+    // Send Grace a task.
+    await page.click(byText('main button', 'Send a task'))
+    await page.waitFor(`document.querySelector('#send-title')`, 'send dialog')
+    await page.type('#send-title', 'Pick up the parcel')
+    await page.type('#send-time', '18:00')
+    await page.screenshot('12b-send-task-mobile')
+    await page.click(`[...document.querySelectorAll('[role=dialog] button')].find(b => b.innerText.trim() === 'Send')`)
+    await page.waitFor(`document.body.innerText.includes('Sent to Grace Hopper')`, 'sent toast')
+    const { data: sentRows } = await admin.from('tasks').select('id, user_id, sent_by').eq('title', 'Pick up the parcel')
+    if (sentRows?.length !== 1 || sentRows[0]!.user_id !== graceId || sentRows[0]!.sent_by !== userId) throw new Error('task not on Grace’s list')
+
+    // It shows under "Tasks you sent"; nudge it.
+    await page.waitFor(`document.body.textContent.includes('Tasks you sent') && document.body.textContent.includes('To Grace Hopper')`, 'sent list')
+    await page.click(byText('main button', 'Nudge'))
+    await page.waitFor(`document.body.innerText.includes('Reminded Grace Hopper')`, 'nudge toast')
+    await page.waitFor(`document.body.innerText.includes('Nudged')`, 'nudged state')
+    await page.screenshot('12c-people-sent-mobile')
+
+    // Grace marks it done: Ada sees it done.
+    await admin.from('tasks').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', sentRows[0]!.id)
+    await page.goto('/people')
+    await page.waitFor(`[...document.querySelectorAll('main li')].some(li => li.innerText.includes('Pick up the parcel') && li.innerText.includes('Done'))`, 'shows done')
+
+    // A task Grace sends Ada shows "From Grace Hopper".
+    const fromGrace = await admin
+      .from('tasks')
+      .insert({ user_id: userId, sent_by: graceId, title: 'Bring the charger', due_at: new Date(Date.now() + 2 * 3_600_000).toISOString() })
+    if (fromGrace.error) throw fromGrace.error
+    await page.goto('/tasks')
+    await page.waitFor(`[...document.querySelectorAll('main li')].some(li => li.innerText.includes('Bring the charger') && li.innerText.includes('From Grace Hopper'))`, 'From label')
+    await page.screenshot('12d-from-label-mobile')
+  })
+
   await step('Desktop layout (sidebar)', async () => {
     await page.viewport(1280, 860, false)
     await page.goto('/dashboard')
@@ -627,6 +686,11 @@ async function main() {
     await page.waitFor(`location.pathname === '/login'`, '/ -> /login after logout')
     await page.click(byText('a', 'What is Taskflow?'))
     await page.waitFor(`location.pathname === '/welcome' && document.body.innerText.includes('Plan your day')`, '/welcome')
+    // Opening an invite link signed out shows who invited you.
+    await page.goto(new URL(inviteLink).pathname)
+    await page.waitFor(`document.body.innerText.includes('Ada Lovelace invited you to Taskflow')`, 'invite page signed out')
+    if ((await page.eval<string>(`localStorage.getItem('taskflow-pending-invite')`)) !== inviteLink.split('/').pop()) throw new Error('invite not remembered for after login')
+    await page.screenshot('12e-invite-signed-out-mobile')
   })
 
   ws.close()
@@ -645,6 +709,7 @@ try {
   steps.push(`FAIL  setup: ${(err as Error).message}`)
 } finally {
   if (userId) await admin.auth.admin.deleteUser(userId).catch(() => undefined)
+  if (graceId) await admin.auth.admin.deleteUser(graceId).catch(() => undefined)
   for (const p of procs) {
     try {
       if (process.platform === 'win32' && p.pid) spawn('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' })

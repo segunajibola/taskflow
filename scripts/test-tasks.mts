@@ -60,6 +60,7 @@ const DAY = 24 * HOUR
 
 let A: { id: string; client: SupabaseClient }
 let B: { id: string; client: SupabaseClient }
+let C: { id: string; client: SupabaseClient }
 
 async function run() {
   A = await makeUser('a')
@@ -514,6 +515,167 @@ async function run() {
     check((await feedFor(again.data as string)).status === 404, 'link still works after turning it off')
     const gone = await A.client.from('calendar_feeds').select('token').maybeSingle()
     check(!gone.error && gone.data === null, 'link row still there after turning off')
+  })
+
+  await scenario('People: invite links connect two people once; strangers and reused/expired links are refused', async () => {
+    C = await makeUser('c')
+    const anonCreate = await anon().rpc('create_invite')
+    check(anonCreate.error, 'signed-out create_invite was allowed')
+
+    const made = await A.client.rpc('create_invite')
+    if (made.error) throw made.error
+    const token = made.data as string
+    check(/^[0-9a-f]{32}$/.test(token), `odd invite token ${token}`)
+
+    const info = await anon().rpc('invite_info', { p_token: token })
+    check(!info.error && info.data[0]?.status === 'ok' && info.data[0]?.inviter_name === 'Tester a', `invite_info: ${JSON.stringify(info.data ?? info.error)}`)
+    const bogus = await anon().rpc('invite_info', { p_token: 'f'.repeat(32) })
+    check(bogus.data?.[0]?.status === 'not_found' && bogus.data[0].inviter_name === null, 'unknown token leaked something')
+
+    const own = await A.client.rpc('accept_invite', { p_token: token })
+    check(own.error?.message.includes('your own'), 'accepting your own invite was allowed')
+    const ok = await B.client.rpc('accept_invite', { p_token: token })
+    if (ok.error) throw ok.error
+    check(ok.data[0]?.friend_name === 'Tester a', 'accept_invite returned the wrong name')
+    const again = await C.client.rpc('accept_invite', { p_token: token })
+    check(again.error?.message.includes('already been used'), 'used invite accepted again')
+
+    const aConn = await A.client.rpc('my_connections')
+    const bConn = await B.client.rpc('my_connections')
+    const cConn = await C.client.rpc('my_connections')
+    check(aConn.data?.length === 1 && aConn.data[0]?.friend_id === B.id && aConn.data[0]?.name === 'Tester b', 'A does not see B')
+    check(bConn.data?.length === 1 && bConn.data[0]?.friend_id === A.id, 'B does not see A')
+    check(cConn.data?.length === 0, 'C sees connections it should not')
+
+    const forged = await C.client.from('connections').insert({ user_id: C.id, friend_id: A.id })
+    check(forged.error, 'user inserted a connection directly')
+    const otherRows = await C.client.from('connections').select('*')
+    check(otherRows.data?.length === 0, "C can read other people's connections")
+
+    const old = await admin.from('invites').insert({ token: 'e'.repeat(32), inviter_id: A.id, expires_at: iso(-HOUR) })
+    if (old.error) throw old.error
+    const expired = await C.client.rpc('accept_invite', { p_token: 'e'.repeat(32) })
+    check(expired.error?.message.includes('expired'), 'expired invite accepted')
+  })
+
+  await scenario('People: a sent task is the recipient’s alone; the sender only sees done / not done', async () => {
+    const stranger = await A.client.rpc('send_task', { p_to: C.id, p_title: 'Not allowed' })
+    check(stranger.error?.message.includes('connected'), 'sent a task to someone not connected')
+
+    const sent = await A.client.rpc('send_task', {
+      p_to: B.id,
+      p_title: 'Take medicine',
+      p_due_at: iso(2 * HOUR),
+      p_priority: 'high',
+      p_remind_at: [iso(HOUR), iso(-HOUR)],
+    })
+    if (sent.error) throw sent.error
+    const id = sent.data as string
+
+    const mine = await B.client.from('tasks').select('user_id, sent_by, title, priority, reminders(remind_at)').eq('id', id).single()
+    check(mine.data?.user_id === B.id && mine.data.sent_by === A.id, 'task not owned by recipient / sent_by wrong')
+    check(mine.data.reminders.length === 1, `expected 1 future reminder, got ${mine.data.reminders.length}`)
+
+    const peek = await A.client.from('tasks').select('id').eq('id', id)
+    check(peek.data?.length === 0, 'sender can read the task row')
+    await A.client.from('tasks').update({ title: 'Hacked' }).eq('id', id)
+    await A.client.from('tasks').delete().eq('id', id)
+    const still = await admin.from('tasks').select('title').eq('id', id).single()
+    check(still.data?.title === 'Take medicine', 'sender changed or deleted the task')
+    const peekRem = await A.client.from('reminders').select('id').eq('task_id', id)
+    check(peekRem.data?.length === 0, "sender can read the recipient's reminders")
+
+    let list = await A.client.rpc('my_sent_tasks')
+    const row = list.data?.find((t: { id: string }) => t.id === id)
+    check(row && row.done === false && row.recipient_name === 'Tester b', 'sender does not see the task as not done')
+    check(Object.keys(row).sort().join() === 'created_at,done,due_at,id,last_nudged_at,recipient_id,recipient_name,title', `sender sees extra fields: ${Object.keys(row)}`)
+    const ownTask = await B.client.from('tasks').insert({ title: 'B private' }).select('id').single()
+    list = await A.client.rpc('my_sent_tasks')
+    check(!list.data?.some((t: { id: string }) => t.id === ownTask.data?.id), "sender sees the recipient's own tasks")
+
+    await B.client.from('tasks').update({ status: 'completed' }).eq('id', id)
+    list = await A.client.rpc('my_sent_tasks')
+    check(list.data?.find((t: { id: string }) => t.id === id)?.done === true, 'sender does not see it done')
+
+    // Nobody can fake or change "sent by".
+    const fakeInsert = await B.client.from('tasks').insert({ title: 'Fake', sent_by: A.id })
+    check(fakeInsert.error?.code === '42501', `fake sent_by insert: ${fakeInsert.error?.code ?? 'allowed'}`)
+    const fakeUpdate = await B.client.from('tasks').update({ sent_by: C.id }).eq('id', id)
+    check(fakeUpdate.error?.code === '42501', `sent_by change: ${fakeUpdate.error?.code ?? 'allowed'}`)
+    const clear = await B.client.from('tasks').update({ sent_by: null }).eq('id', id)
+    check(clear.error?.code === '42501', 'sent_by cleared by user')
+
+    // Repeating: the next occurrence is still "from" the sender.
+    const rep = await A.client.rpc('send_task', { p_to: B.id, p_title: 'Water plants', p_due_at: iso(HOUR), p_repeat_rule: 'daily' })
+    if (rep.error) throw rep.error
+    const upd = await B.client.from('tasks').update({ status: 'completed' }).eq('id', rep.data)
+    if (upd.error) throw upd.error
+    // next_task_id is set by a trigger after the update, so read it back.
+    const done = await B.client.from('tasks').select('next_task_id').eq('id', rep.data).single()
+    if (done.error) throw done.error
+    const next = await B.client.from('tasks').select('sent_by, status').eq('id', done.data.next_task_id).single()
+    check(next.data?.sent_by === A.id && next.data.status === 'pending', 'repeat lost sent_by')
+  })
+
+  await scenario('People: send + nudge through the share function; hourly limit, mute, done and removal are enforced', async () => {
+    const call = async (who: { client: SupabaseClient }, body: object) => {
+      const { data, error } = await who.client.functions.invoke('share', { body })
+      if (!error) return { ok: true as const, data: data as { taskId: string; delivered: number } }
+      const ctx = (error as { context?: Response }).context
+      const err = ctx ? ((await ctx.json().catch(() => ({}))) as { error?: string }).error : error.message
+      return { ok: false as const, error: err ?? 'unknown' }
+    }
+
+    const noAuth = await fetch(`${url}/functions/v1/share`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    check(noAuth.status === 401, `share without login: ${noAuth.status}`)
+
+    const s = await call(A, { action: 'send_task', to: B.id, title: 'Call grandma', dueAt: iso(3 * HOUR), remindAt: [iso(2 * HOUR)] })
+    check(s.ok, `send_task via function: ${!s.ok && s.error}`)
+    const taskId = s.ok ? s.data.taskId : ''
+    const t = await B.client.from('tasks').select('title, sent_by').eq('id', taskId).single()
+    check(t.data?.title === 'Call grandma' && t.data.sent_by === A.id, 'function did not create the task for B')
+    const logged = await admin.from('notification_logs').select('kind, status').eq('user_id', B.id).eq('kind', 'shared_task')
+    check((logged.data?.length ?? 0) >= 1, 'shared_task not logged')
+
+    const n1 = await call(A, { action: 'nudge', taskId })
+    check(n1.ok, `first nudge refused: ${!n1.ok && n1.error}`)
+    const n2 = await call(A, { action: 'nudge', taskId })
+    check(!n2.ok && n2.error.includes('once an hour'), `second nudge within the hour: ${JSON.stringify(n2)}`)
+    const sentList = await A.client.rpc('my_sent_tasks')
+    check(sentList.data?.find((x: { id: string }) => x.id === taskId)?.last_nudged_at, 'last_nudged_at not shown')
+
+    const byOther = await call(C, { action: 'nudge', taskId })
+    check(!byOther.ok, 'someone else nudged a task they did not send')
+    const byRecipient = await call(B, { action: 'nudge', taskId })
+    check(!byRecipient.ok, 'recipient nudged themselves via a task they did not send')
+
+    // Muted: tasks still arrive, nudges don't.
+    const mute = await B.client.from('connections').update({ muted: true }).eq('friend_id', A.id)
+    if (mute.error) throw mute.error
+    const s2 = await call(A, { action: 'send_task', to: B.id, title: 'Buy bread' })
+    check(s2.ok, 'muted person could not receive a task')
+    const n3 = await call(A, { action: 'nudge', taskId: s2.ok ? s2.data.taskId : '' })
+    check(!n3.ok && n3.error.includes('paused'), `nudge while muted: ${JSON.stringify(n3)}`)
+    await B.client.from('connections').update({ muted: false }).eq('friend_id', A.id)
+    const cantForge = await B.client.from('connections').update({ friend_id: C.id }).eq('friend_id', A.id)
+    check(cantForge.error, 'user changed who a connection points to')
+
+    // Done tasks can't be nudged.
+    await B.client.from('tasks').update({ status: 'completed' }).eq('id', s2.ok ? s2.data.taskId : '')
+    const n4 = await call(A, { action: 'nudge', taskId: s2.ok ? s2.data.taskId : '' })
+    check(!n4.ok && n4.error.includes('already done'), `nudge on done task: ${JSON.stringify(n4)}`)
+
+    // Removing works both ways and hides sent tasks from the sender.
+    const rm = await B.client.rpc('remove_connection', { p_friend: A.id })
+    if (rm.error) throw rm.error
+    const after = await A.client.rpc('my_connections')
+    check(after.data?.length === 0, 'still connected after removal')
+    const sentAfter = await A.client.rpc('my_sent_tasks')
+    check(sentAfter.data?.length === 0, 'sender still sees tasks after removal')
+    const s3 = await call(A, { action: 'send_task', to: B.id, title: 'After removal' })
+    check(!s3.ok, 'sent a task after being removed')
+    const kept = await B.client.from('tasks').select('id').eq('id', taskId)
+    check(kept.data?.length === 1, 'removing a person deleted their sent tasks from your list')
   })
 }
 

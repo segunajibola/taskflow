@@ -26,6 +26,8 @@ const RegisterPage = lazy(() => import('@/pages/RegisterPage'))
 const ForgotPasswordPage = lazy(() => import('@/pages/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'))
 const LandingPage = lazy(() => import('@/pages/LandingPage'))
+const PeoplePage = lazy(() => import('@/pages/PeoplePage'))
+const InvitePage = lazy(() => import('@/pages/InvitePage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 
 export default function App() {
@@ -64,8 +66,12 @@ export default function App() {
                       <Route path="calendar" element={<CalendarPage />} />
                       <Route path="progress" element={<ProgressPage />} />
                       <Route path="settings" element={<SettingsPage />} />
+                      <Route path="people" element={<PeoplePage />} />
                     </Route>
                   </Route>
+
+                  {/* Invite links: works signed in or out */}
+                  <Route path="invite/:token" element={<InvitePage />} />
 
                   <Route path="*" element={<NotFoundPage />} />
                 </Routes>

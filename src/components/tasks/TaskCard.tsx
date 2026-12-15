@@ -3,6 +3,7 @@ import { memo } from 'react'
 
 import { useToggleComplete } from '@/hooks/useTaskActions'
 import { useTaskUI } from '@/hooks/useTaskUI'
+import { SentByLabel } from '@/components/people/SentByLabel'
 import { cn } from '@/lib/utils'
 import type { TaskWithReminders } from '@/types/task'
 import { formatDue } from '@/utils/dates'
@@ -82,6 +83,7 @@ export const TaskCard = memo(function TaskCard({ task, categoryName, now, tz, hi
               {PRIORITY_META[task.priority].label}
             </span>
           )}
+          {task.sent_by && <SentByLabel sentBy={task.sent_by} />}
           {categoryName && (
             <span className="flex items-center gap-1">
               <Tag className="size-3.5" aria-hidden />

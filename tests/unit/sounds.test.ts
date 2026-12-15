@@ -76,6 +76,7 @@ function task(id: string, reminders: { at: string; sent?: boolean; active?: bool
     completed_at: null,
     repeat_rule: null,
     reminder_sound: null,
+    sent_by: null,
     next_task_id: null,
     created_at: iso(-86_400_000),
     updated_at: iso(-86_400_000),

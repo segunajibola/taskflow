@@ -1,10 +1,11 @@
 import { Loader2 } from 'lucide-react'
-import { Suspense, type ReactNode } from 'react'
-import { Outlet } from 'react-router'
+import { Suspense, useEffect, type ReactNode } from 'react'
+import { Outlet, useNavigate } from 'react-router'
 
 import { ReminderAlarm } from '@/components/reminders/ReminderAlarm'
 import { TaskUIProvider } from '@/contexts/TaskUIProvider'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
+import { pendingInvite } from '@/services/people.service'
 import { BottomNav } from './BottomNav'
 import { OfflineBanner } from './OfflineBanner'
 import { Sidebar } from './Sidebar'
@@ -35,6 +36,7 @@ export function AppShell() {
           </div>
           <BottomNav />
         </div>
+        <PendingInvite />
         {/* Rings with a sound when a reminder is due while the app is open. */}
         <ReminderAlarm />
       </Shortcuts>
@@ -45,4 +47,14 @@ export function AppShell() {
 function Shortcuts({ children }: { children: ReactNode }) {
   useKeyboardShortcuts()
   return children
+}
+
+/** An invite link opened before logging in: finish it now they are in. */
+function PendingInvite() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    const token = pendingInvite.get()
+    if (token) navigate(`/invite/${token}`, { replace: true })
+  }, [navigate])
+  return null
 }

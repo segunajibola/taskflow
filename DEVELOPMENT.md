@@ -19,6 +19,7 @@ Supabase (Postgres, Auth, Edge Functions, Cron), deployed on Vercel.
 | 10 | In-app reminder sounds: built-in tones (`src/lib/sounds/tones.ts`, Web Audio), your own songs (IndexedDB, device only), sound per task (`tasks.reminder_sound`), reminder screen with Done/Snooze/Open (`src/components/reminders/ReminderAlarm.tsx`) | Done 2026-12-11 (`npm test` 107, `test:tasks` 17/17, `test:ui` 18/18) |
 | 11 | Calendar sync: private subscribe link (`calendar_feeds`, `calendar-feed` function) + "Add to calendar" per task; shared builder `supabase/functions/_shared/ics.ts` | Done 2026-12-15 (`npm test` 115, `test:tasks` 18/18, `test:ui` 19/19) |
 | 12 | Landing page for first-time visitors at "/" and `/welcome`; returning devices and the installed app skip it (`decideStart`, `taskflow-has-account` flag) | Done 2026-12-15 (`npm test` 120, `test:ui` 21/21) |
+| 13 | People: invite links, connections (mute/remove), send a task (`tasks.sent_by`, `send_task`), sender sees done/not done (`my_sent_tasks`), nudges (`claim_nudge` + `share` function) | Done 2026-12-15 (`test:tasks` 21/21, `test:ui` 22/22) |
 
 **Reminder sounds:** these only play while the app is open on screen; a closed
 web app can't choose its notification sound (the phone's own sound plays).
@@ -32,6 +33,8 @@ Songs: IndexedDB `taskflow-sounds` (max 20 × 15 MB). Songs and sound settings
 stay on the device at logout (like the theme).
 
 **Calendar sync:** the feed URL is `<SUPABASE_URL>/functions/v1/calendar-feed/<token>.ics`; the token is 64 hex chars made on the server, readable only by its owner. The function (no JWT) looks it up with the service role and returns pending + completed dated tasks from 90 days back. Date-only tasks (23:59 local) become all-day events. No VALARMs.
+
+**People:** every cross-account action goes through security-definer functions in `20261215000002_people_sharing.sql`; table access stays own-rows-only. `tasks_guard_sent_by` stops API users setting or changing `sent_by` (allowed: definer functions, backend, nested repeat trigger). Pending invite opened signed out: localStorage `taskflow-pending-invite`, picked up by AppShell after login.
 
 **Offline changes:** every task/checklist/category change is a plain operation
 (`src/lib/task-ops.ts`). It's applied to the screen at once and sent through

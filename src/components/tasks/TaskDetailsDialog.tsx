@@ -11,9 +11,11 @@ import {
   RotateCcw,
   Tag,
   Trash2,
+  UserRound,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
+import { useSenderName } from '@/hooks/usePeople'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -71,6 +73,7 @@ function Details({
   const setStatus = useSetTaskStatus()
   const remove = useDeleteTask()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const sender = useSenderName(task.sent_by)
 
   const status = getDisplayStatus(task, now)
   const category = categories.data?.find((c) => c.id === task.category_id)
@@ -109,6 +112,11 @@ function Details({
           <Row icon={Tag} label="Category">
             {category?.name ?? 'None'}
           </Row>
+          {sender && (
+            <Row icon={UserRound} label="From">
+              {sender}
+            </Row>
+          )}
           {task.repeat_rule && (
             <Row icon={Repeat} label="Repeats">
               {REPEAT_LABELS[task.repeat_rule as RepeatRule] ?? task.repeat_rule}

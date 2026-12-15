@@ -1,6 +1,6 @@
-import { Check, Download, Loader2, LogOut, Monitor, Moon, Share, Sun } from 'lucide-react'
+import { Check, ChevronRight, Download, Loader2, LogOut, Monitor, Moon, Share, Sun, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { CalendarSync } from '@/components/settings/CalendarSync'
@@ -78,6 +78,20 @@ export default function SettingsPage() {
               Your profile record is missing. Please contact support.
             </p>
           )}
+        </Section>
+
+        <Section title="People">
+          <Link
+            to="/people"
+            className="hover:bg-accent focus-visible:ring-ring/50 flex items-center gap-3 rounded-xl px-4 py-3 text-sm outline-none focus-visible:ring-[3px]"
+          >
+            <Users className="text-muted-foreground size-5 shrink-0" aria-hidden />
+            <span className="flex-1">
+              <span className="block font-medium">Invite people and send tasks</span>
+              <span className="text-muted-foreground block text-xs">Send someone a task, nudge them, see when it’s done</span>
+            </span>
+            <ChevronRight className="text-muted-foreground size-4" aria-hidden />
+          </Link>
         </Section>
 
         <Section title="Notifications">

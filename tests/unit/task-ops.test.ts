@@ -20,6 +20,7 @@ const base: TaskWithReminders = {
   completed_at: null,
   repeat_rule: null,
   reminder_sound: null,
+  sent_by: null,
   next_task_id: null,
   created_at: '2026-12-01T00:00:00.000Z',
   updated_at: '2026-12-01T00:00:00.000Z',

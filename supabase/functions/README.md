@@ -4,6 +4,7 @@
 |---|---|---|
 | `send-reminders` | Supabase Cron every minute (`public.invoke_send_reminders()`) | `x-cron-secret` header = `CRON_SECRET` |
 | `send-test-notification` | Settings → Notifications → "Send test" | signed-in user's JWT |
+| `share` | People screen: send a task to a connection, or nudge about one you sent | signed-in user's JWT; rules checked in `send_task()` / `claim_nudge()` run as the caller |
 | `calendar-feed` | Calendar apps (Google, Apple, Outlook) fetching the subscribe link, `GET /calendar-feed/<token>.ics` | random token in the URL (`calendar_feeds`); read-only |
 | `notification-action` | Service worker, when "Done" / "Snooze" is tapped on a reminder | signed token from the notification (HMAC, key derived from `CRON_SECRET`, valid 7 days, one user + one task) |
 
