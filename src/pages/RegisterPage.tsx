@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
+import { markKnownDevice } from '@/lib/known-device'
 import { registerSchema, type RegisterValues } from '@/lib/validation/auth-schemas'
 import { authService } from '@/services/auth.service'
 import { friendlyMessage } from '@/utils/auth-errors'
@@ -30,8 +31,11 @@ export default function RegisterPage() {
     try {
       const result = await authService.signUp(values)
       if (result === 'already_registered') {
+        markKnownDevice()
         setError('An account with this email already exists. Try logging in instead.')
       } else if (result === 'confirm_email') {
+        // They have an account now; next time "/" goes to log in.
+        markKnownDevice()
         setSentTo(values.email)
       }
       // 'signed_in': the route guard takes the new user to the dashboard.

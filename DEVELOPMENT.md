@@ -18,6 +18,7 @@ Supabase (Postgres, Auth, Edge Functions, Cron), deployed on Vercel.
 | 9 | Enhancements: notification Done/Snooze buttons, quick add with natural language, offline changes queue (`src/lib/outbox.ts`), checklists (subtasks), morning summary | Done 2026-12-10 (`test:tasks` 16/16, `test:ui` 17/17). Functions deployed and secrets set 2026-12-11 |
 | 10 | In-app reminder sounds: built-in tones (`src/lib/sounds/tones.ts`, Web Audio), your own songs (IndexedDB, device only), sound per task (`tasks.reminder_sound`), reminder screen with Done/Snooze/Open (`src/components/reminders/ReminderAlarm.tsx`) | Done 2026-12-11 (`npm test` 107, `test:tasks` 17/17, `test:ui` 18/18) |
 | 11 | Calendar sync: private subscribe link (`calendar_feeds`, `calendar-feed` function) + "Add to calendar" per task; shared builder `supabase/functions/_shared/ics.ts` | Done 2026-12-15 (`npm test` 115, `test:tasks` 18/18, `test:ui` 19/19) |
+| 12 | Landing page for first-time visitors at "/" and `/welcome`; returning devices and the installed app skip it (`decideStart`, `taskflow-has-account` flag) | Done 2026-12-15 (`npm test` 120, `test:ui` 21/21) |
 
 **Reminder sounds:** these only play while the app is open on screen; a closed
 web app can't choose its notification sound (the phone's own sound plays).

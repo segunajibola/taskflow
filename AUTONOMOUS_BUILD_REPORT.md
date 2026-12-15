@@ -13,6 +13,23 @@ job. It takes about 10 minutes; see section G.
 
 ---
 
+## Update: landing page for first-time visitors (15 Dec 2026)
+
+From user feedback: newcomers used to land straight on the login form.
+
+| What | Where | Verified |
+|---|---|---|
+| **Landing page** at "/" for first-time visitors: what Taskflow does (only real features), how to install it, privacy, "Get started" / "Log in". Also at `/welcome` (linked as "What is Taskflow?" on the login page). Loads as its own small file (~3 KB gzipped) so the app isn't slower. | `src/pages/LandingPage.tsx` | Browser test, phone and desktop |
+| **Who sees it:** signed in -> dashboard; signed out on a device that has had an account -> log in; installed app (home screen) -> never, goes to log in / dashboard; anyone else -> landing page. | `decideStart` in `src/utils/route-guards.ts`, `src/components/layout/StartRoute.tsx` | 5 unit tests; browser test covers first visit, signed in, and after logout |
+| **"This device has an account" flag**: `localStorage['taskflow-has-account'] = '1'`, set on any sign-in and when sign-up succeeds or finds an existing account. No token or personal data. Kept on logout on purpose. | `src/lib/known-device.ts` | Browser test |
+
+Not tested: the installed-app case on a real phone (covered by a unit test only).
+Clearing browser data or a new device shows the landing page once more (it has
+a Log in button). Results: `npm test` 120/120, `test:ui` 21/21 (0 console
+problems), typecheck, lint, build OK. No database changes.
+
+---
+
 ## Update: calendar sync (15 Dec 2026)
 
 Two ways to get tasks into Google, Apple or Outlook Calendar:

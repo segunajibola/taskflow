@@ -58,3 +58,30 @@ export function safeReturnPath(path: string | null | undefined): string {
   if (authPages.some((p) => path === p || path.startsWith(p + '?'))) return HOME_PATH
   return path
 }
+
+// ------------------------------------------------------------ start page
+
+export const LANDING_PATH = '/welcome'
+
+export interface StartState {
+  loading: boolean
+  authenticated: boolean
+  /** this browser has been used with an account before (see lib/known-device) */
+  knownDevice: boolean
+  /** opened as the installed app (home screen / desktop app) */
+  installed: boolean
+}
+
+/**
+ * What opening Taskflow at "/" shows:
+ * - signed in                    -> the dashboard
+ * - signed out, but this device has had an account, or the app is installed
+ *                                -> log in (the landing page has done its job)
+ * - anyone else (first visit)    -> the landing page ('allow')
+ */
+export function decideStart(state: StartState): GuardDecision {
+  if (state.loading) return { kind: 'wait' }
+  if (state.authenticated) return { kind: 'redirect', to: HOME_PATH }
+  if (state.knownDevice || state.installed) return { kind: 'redirect', to: LOGIN_PATH }
+  return { kind: 'allow' }
+}

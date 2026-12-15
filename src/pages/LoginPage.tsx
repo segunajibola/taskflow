@@ -60,6 +60,10 @@ export default function LoginPage() {
       footer={
         <>
           Don't have an account? <TextLink to="/register">Create one</TextLink>
+          <br />
+          <TextLink to="/welcome" className="text-muted-foreground mt-2 inline-block font-normal">
+            What is Taskflow?
+          </TextLink>
         </>
       }
     >

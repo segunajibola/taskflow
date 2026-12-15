@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Taskflow: welcome page</title>
+<!-- Two images for the landing page. Render with #spotlight or #start. -->
+<link rel="stylesheet" href="features.css">
+<style>
+  .kicker { margin-top: 44px; }
+  h1 { font-size: 72px; }
+  .sub { margin-top: 18px; font-size: 26px; }
+  .stage { margin: 32px 0 28px; }
+
+  /* landing page mock-up (the app's dark theme) */
+  .land { width: 560px; background: #0e0e11; border-radius: 40px; padding: 30px 30px 32px; color: #fafafa;
+    box-shadow: 0 40px 120px rgba(0,0,0,.6), 0 0 0 1.5px rgba(255,255,255,.12); }
+  .land .top { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; }
+  .land .top img { width: 36px; height: 36px; border-radius: 9px; }
+  .land .top span { margin-left: auto; font-size: 19px; font-weight: 600; }
+  .land h2 { margin-top: 30px; font-size: 44px; line-height: 1.08; font-weight: 800; letter-spacing: -1.2px; }
+  .land p { margin-top: 14px; font-size: 19px; line-height: 1.45; color: #a1a1aa; }
+  .land .cta { margin-top: 22px; display: flex; flex-direction: column; gap: 10px; }
+  .land .b { height: 54px; border-radius: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 19px; font-weight: 600; }
+  .land .b.p { background: #e4e4e7; color: #18181b; }
+  .land .b.o { border: 1.5px solid #3f3f46; }
+  .land .feat { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .land .f { border: 1.5px solid #27272a; border-radius: 14px; padding: 14px; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .land .f svg { width: 22px; height: 22px; flex-shrink: 0; }
+  .side { display: flex; flex-direction: column; gap: 16px; width: 330px; }
+  .point { padding: 22px; border-radius: 22px; background: rgba(255,255,255,.06); border: 1.5px solid rgba(255,255,255,.09); }
+  .point svg { width: 32px; height: 32px; color: var(--accent); }
+  .point h3 { margin-top: 12px; font-size: 25px; font-weight: 700; line-height: 1.2; }
+  .point p { margin-top: 6px; font-size: 19px; line-height: 1.4; color: #a1a1aa; }
+
+  /* who-goes-where */
+  .routes { display: flex; flex-direction: column; gap: 16px; width: 936px; }
+  .route { display: grid; grid-template-columns: 1fr 60px 300px; align-items: center; gap: 18px; padding: 24px 28px; border-radius: 24px; background: rgba(255,255,255,.06); border: 1.5px solid rgba(255,255,255,.09); }
+  .who { display: flex; align-items: center; gap: 18px; }
+  .who .ic { width: 60px; height: 60px; border-radius: 16px; background: rgba(255,255,255,.08); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .who .ic svg { width: 30px; height: 30px; }
+  .who h3 { font-size: 27px; font-weight: 700; }
+  .who p { font-size: 19px; color: #a1a1aa; margin-top: 3px; }
+  .to-arrow { color: #71717a; display: flex; justify-content: center; }
+  .to-arrow svg { width: 36px; height: 36px; }
+  .dest { height: 70px; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 24px; font-weight: 700; background: #fafafa; color: #18181b; }
+  .dest svg { width: 26px; height: 26px; }
+  .dest.hl { background: var(--accent); color: #0b0b0d; }
+</style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="brand">
+    <img src="../../public/pwa-192x192.png" alt="">
+    <div class="name">Taskflow</div>
+    <div class="pill">New feature</div>
+  </div>
+
+  <!-- 1. Spotlight -->
+  <section class="slide" data-id="spotlight">
+    <div class="kicker"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8L12 14.6l-5 3.6 1.9-5.8L4 8.8h6.1z"/></svg> Welcome page</div>
+    <h1>New here?<br><em>Look before you sign up.</em></h1>
+    <p class="sub">First-time visitors now see what Taskflow does, before being asked for an email and password.</p>
+    <div class="stage" style="gap:34px">
+      <div class="land">
+        <div class="top"><img src="../../public/pwa-192x192.png" alt=""> Taskflow <span>Log in</span></div>
+        <h2>Plan your day. Get reminded. Get it done.</h2>
+        <p>A calm, simple task manager that works like an app on your phone.</p>
+        <div class="cta">
+          <div class="b p">Get started →</div>
+          <div class="b o">I have an account</div>
+        </div>
+        <div class="feat">
+          <div class="f"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg> Reminders</div>
+          <div class="f"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg> Calendar sync</div>
+          <div class="f"><svg viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg> Checklists</div>
+          <div class="f"><svg viewBox="0 0 24 24"><path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.9a10 10 0 0 1 5.2-2.8"/><path d="M12 20h.01"/></svg> Works offline</div>
+        </div>
+      </div>
+      <div class="side">
+        <div class="point"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><h3>Every feature, explained</h3><p>Reminders, quick add, calendar, checklists, progress and more.</p></div>
+        <div class="point"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg><h3>How to install it</h3><p>Android, computer and iPhone.</p></div>
+        <div class="point"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><h3>Private by design</h3><p>Your tasks are locked to your account.</p></div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Share the Taskflow link with a friend</span><span>Or open <b>/welcome</b></span></footer>
+  </section>
+
+  <!-- 2. Right place every time -->
+  <section class="slide" data-id="start">
+    <div class="kicker"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg> Welcome page · who sees it</div>
+    <h1>Already with us?<br><em>Straight to your tasks.</em></h1>
+    <p class="sub">Only first visits see it. After that, Taskflow opens like an app.</p>
+    <div class="stage">
+      <div class="routes">
+        <div class="route">
+          <div class="who"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M6 21v-1a6 6 0 0 1 12 0v1"/><path d="M19 3v4M17 5h4"/></svg></div><div><h3>First visit</h3><p>Never used Taskflow here</p></div></div>
+          <div class="to-arrow"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+          <div class="dest hl"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8L12 14.6l-5 3.6 1.9-5.8L4 8.8h6.1z"/></svg> Welcome page</div>
+        </div>
+        <div class="route">
+          <div class="who"><div class="ic"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div><div><h3>Signed in</h3><p>Any time you open it</p></div></div>
+          <div class="to-arrow"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+          <div class="dest"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg> Your tasks</div>
+        </div>
+        <div class="route">
+          <div class="who"><div class="ic"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></div><div><h3>Logged out</h3><p>Has used an account here</p></div></div>
+          <div class="to-arrow"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+          <div class="dest"><svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/></svg> Log in</div>
+        </div>
+        <div class="route">
+          <div class="who"><div class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg></div><div><h3>Home screen app</h3><p>Opened from the icon</p></div></div>
+          <div class="to-arrow"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+          <div class="dest"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg> Tasks or log in</div>
+        </div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Nothing to set up</span><span>On the login page: <b>What is Taskflow?</b></span></footer>
+  </section>
+
+  <script>
+    const id = location.hash.slice(1) || 'spotlight'
+    document.querySelector(`.slide[data-id="${id}"]`).classList.add('on')
+    document.body.style.setProperty('--accent', '#f9a8d4')
+    document.body.style.setProperty('--glow', 'rgba(244,114,182,.24)')
+  </script>
+</body>
+</html>

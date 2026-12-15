@@ -1,11 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { BrowserRouter, Route, Routes } from 'react-router'
 
 import { AppShell } from '@/components/layout/AppShell'
 import { FullScreenLoader } from '@/components/layout/FullScreenLoader'
 import { PwaUpdatePrompt } from '@/components/layout/PwaUpdatePrompt'
 import { RouteGuard } from '@/components/layout/RouteGuard'
+import { StartRoute } from '@/components/layout/StartRoute'
 import { AuthProvider } from '@/contexts/AuthProvider'
 import { ThemeProvider } from '@/contexts/ThemeProvider'
 import { ToastProvider } from '@/contexts/ToastProvider'
@@ -24,6 +25,7 @@ const LoginPage = lazy(() => import('@/pages/LoginPage'))
 const RegisterPage = lazy(() => import('@/pages/RegisterPage'))
 const ForgotPasswordPage = lazy(() => import('@/pages/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'))
+const LandingPage = lazy(() => import('@/pages/LandingPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 
 export default function App() {
@@ -38,10 +40,12 @@ export default function App() {
             <BrowserRouter>
               <Suspense fallback={<FullScreenLoader />}>
                 <Routes>
-                  <Route index element={<Navigate to="/dashboard" replace />} />
+                  {/* Landing page for first-time visitors; otherwise straight into the app */}
+                  <Route index element={<StartRoute />} />
 
                   {/* Signed-out only */}
                   <Route element={<RouteGuard access="guest" />}>
+                    <Route path="welcome" element={<LandingPage />} />
                     <Route path="login" element={<LoginPage />} />
                     <Route path="register" element={<RegisterPage />} />
                     <Route path="forgot-password" element={<ForgotPasswordPage />} />

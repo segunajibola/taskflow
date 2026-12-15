@@ -238,6 +238,25 @@ async function main() {
     }
   }
 
+  await step('First visit: "/" shows the landing page, with sign-up and log-in links', async () => {
+    await page.goto('/')
+    await page.waitFor(`document.body.innerText.includes('Plan your day. Get reminded. Get it done.')`, 'landing page')
+    if ((await page.eval<string>('location.pathname')) !== '/') throw new Error('landing moved away from /')
+    const links: [string, string][] = [['Get started', '/register'], ['I have an account', '/login'], ['Create your account', '/register']]
+    for (const [text, href] of links) {
+      const got = await page.eval<string>(`${byText('a', text)}?.getAttribute('href') ?? ''`)
+      if (got !== href) throw new Error(`"${text}" links to "${got}"`)
+    }
+    await page.screenshot('00-landing-mobile')
+    await page.viewport(1280, 860, false)
+    await page.goto('/')
+    await page.waitFor(`document.body.innerText.includes('Everything you need')`, 'landing desktop')
+    await page.screenshot('00-landing-desktop')
+    await page.eval('window.scrollTo(0, document.body.scrollHeight)')
+    await page.screenshot('00-landing-desktop-bottom')
+    await page.viewport(390, 844, true)
+  })
+
   await step('Signed-out visitor is sent to /login', async () => {
     await page.goto('/calendar')
     await page.waitFor(`location.pathname === '/login'`, 'redirect to /login')
@@ -254,6 +273,12 @@ async function main() {
     await page.waitFor(`location.pathname === '/calendar'`, 'back to /calendar after login')
     await page.goto('/dashboard')
     await page.waitFor(`document.body.innerText.includes('Send invoice to client')`, 'tasks loaded')
+  })
+
+  await step('Signed in: "/" opens the dashboard, not the landing page', async () => {
+    await page.goto('/')
+    await page.waitFor(`location.pathname === '/dashboard'`, '/ -> /dashboard')
+    if ((await page.eval<string>(`localStorage.getItem('taskflow-has-account')`)) !== '1') throw new Error('device not remembered')
   })
 
   await step('Dashboard shows greeting, summary and grouped tasks', async () => {
@@ -587,7 +612,7 @@ async function main() {
     if (!active) throw new Error('service worker not active')
   })
 
-  await step('Logout returns to /login', async () => {
+  await step('Logout returns to /login; later visits to "/" skip the landing page', async () => {
     await page.viewport(390, 844, true)
     await page.goto('/settings')
     await page.waitFor(byText('button', 'Log out'), 'logout button')
@@ -597,6 +622,11 @@ async function main() {
       `Object.keys(localStorage).filter(k => k.startsWith('taskflow-cache:') || k.startsWith('taskflow-outbox:') || k === 'taskflow-auth').length`,
     )
     if (leftovers > 0) throw new Error('user data left in storage after logout')
+    // Returning visitor on this device: "/" goes to log in, but /welcome still works.
+    await page.goto('/')
+    await page.waitFor(`location.pathname === '/login'`, '/ -> /login after logout')
+    await page.click(byText('a', 'What is Taskflow?'))
+    await page.waitFor(`location.pathname === '/welcome' && document.body.innerText.includes('Plan your day')`, '/welcome')
   })
 
   ws.close()

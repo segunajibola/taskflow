@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Session } from '@supabase/supabase-js'
 
 import { useToast } from '@/hooks/useToast'
+import { markKnownDevice } from '@/lib/known-device'
 import { clearOfflineCache, hydrateOfflineCache, startOfflinePersistence } from '@/lib/offline-cache'
 import { outbox } from '@/lib/outbox'
 import { queryClient } from '@/lib/query-client'
@@ -100,6 +101,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Each account has its own queue of unsynced changes.
       outbox.setUser(next?.user.id ?? null)
       if (next) {
+        // From now on "/" skips the landing page on this device.
+        markKnownDevice()
         // Show the saved copy of this user's data straight away (works offline).
         hydrateOfflineCache(queryClient, next.user.id)
         if (syncedPushFor.current !== next.user.id) {
