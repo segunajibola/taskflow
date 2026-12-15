@@ -27,6 +27,7 @@ const ForgotPasswordPage = lazy(() => import('@/pages/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'))
 const LandingPage = lazy(() => import('@/pages/LandingPage'))
 const PeoplePage = lazy(() => import('@/pages/PeoplePage'))
+const AdminPage = lazy(() => import('@/pages/AdminPage'))
 const InvitePage = lazy(() => import('@/pages/InvitePage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 
@@ -67,6 +68,7 @@ export default function App() {
                       <Route path="progress" element={<ProgressPage />} />
                       <Route path="settings" element={<SettingsPage />} />
                       <Route path="people" element={<PeoplePage />} />
+                      <Route path="admin" element={<AdminPage />} />
                     </Route>
                   </Route>
 

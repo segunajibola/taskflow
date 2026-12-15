@@ -21,6 +21,7 @@ Supabase (Postgres, Auth, Edge Functions, Cron), deployed on Vercel.
 | 12 | Landing page for first-time visitors at "/" and `/welcome`; returning devices and the installed app skip it (`decideStart`, `taskflow-has-account` flag) | Done 2026-12-15 (`npm test` 120, `test:ui` 21/21) |
 | 13 | People: invite links, connections (mute/remove), send a task (`tasks.sent_by`, `send_task`), sender sees done/not done (`my_sent_tasks`), nudges (`claim_nudge` + `share` function) | Done 2026-12-15 (`test:tasks` 21/21, `test:ui` 22/22) |
 | 14 | Points & badges (`points_ledger`, `user_badges`, trigger `tasks_award_points`), invite links without expiry + cancel, logout offline-copy race fixed | Done 2026-12-15 (`npm test` 124, `test:tasks` 23/23, `test:ui` 22/22 ×3) |
+| 15 | Owner stats page `/admin` (`app_admins`, `is_app_admin()`, `admin_stats()` totals only); manage admins with `npm run admin` | Done 2026-12-15 (`test:tasks` 24/24, `test:ui` 23/23) |
 
 **Reminder sounds:** these only play while the app is open on screen; a closed
 web app can't choose its notification sound (the phone's own sound plays).

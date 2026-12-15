@@ -657,6 +657,33 @@ async function main() {
     await page.screenshot('12d-from-label-mobile')
   })
 
+  await step('Owner stats: hidden and refused for normal users; shown to an admin', async () => {
+    await page.goto('/admin')
+    await page.waitFor(`document.body.textContent.includes('This page is for the app owner')`, 'refusal message')
+    await page.goto('/settings')
+    await page.waitFor(`document.querySelector('#fullName')?.value === 'Ada Lovelace'`, 'settings loaded')
+    await sleep(1500)
+    if (await page.eval<boolean>(`document.body.textContent.includes('Usage stats')`)) throw new Error('Owner link shown to a non-admin')
+
+    const add = await admin.from('app_admins').insert({ user_id: userId })
+    if (add.error) throw add.error
+    try {
+      await page.goto('/settings')
+      await page.waitFor(`document.body.textContent.includes('Usage stats')`, 'owner link')
+      await page.click(`document.querySelector('a[href="/admin"]')`)
+      await page.waitFor(`document.body.textContent.includes('People signed up') && document.body.textContent.includes('Points & badges') && document.querySelector('[role=list][aria-label*="per day"]')`, 'stats page')
+      const text = await page.eval<string>(`document.querySelector('main').textContent`)
+      if (text.includes('@')) throw new Error('stats page shows an email')
+      await page.screenshot('14a-admin-mobile')
+      await page.viewport(1280, 860, false)
+      await sleep(300)
+      await page.screenshot('14b-admin-desktop')
+      await page.viewport(390, 844, true)
+    } finally {
+      await admin.from('app_admins').delete().eq('user_id', userId)
+    }
+  })
+
   await step('Desktop layout (sidebar)', async () => {
     await page.viewport(1280, 860, false)
     await page.goto('/dashboard')

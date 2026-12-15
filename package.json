@@ -15,6 +15,7 @@
     "test": "node --test \"tests/unit/**/*.test.ts\"",
     "test:auth": "node --env-file=.env.local scripts/test-auth.mts",
     "setup:reminders": "node --env-file=.env.local scripts/setup-reminders.mts",
+    "admin": "node --env-file=.env.local scripts/admin.mts",
     "test:tasks": "node --env-file=.env.local scripts/test-tasks.mts",
     "test:ui": "node --env-file=.env.local scripts/ui-smoke.mts"
   },

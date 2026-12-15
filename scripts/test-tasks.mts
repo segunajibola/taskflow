@@ -780,6 +780,37 @@ async function run() {
     const cp = await points(C)
     check(cp.today === 200, `daily cap: expected 200 today, got ${cp.today}`)
   })
+
+  await scenario('Owner stats: only accounts in app_admins can read them; totals only, no emails', async () => {
+    const before = await B.client.rpc('is_app_admin')
+    check(before.data === false, 'non-admin reported as admin')
+    const refused = await B.client.rpc('admin_stats')
+    check(refused.error?.code === '42501', `non-admin got stats (${refused.error?.code ?? 'no error'})`)
+    const selfAdd = await B.client.from('app_admins').insert({ user_id: B.id })
+    check(selfAdd.error, 'a user added themselves as admin')
+    const anonCall = await anon().rpc('admin_stats')
+    check(anonCall.error, 'signed-out caller got stats')
+
+    const add = await admin.from('app_admins').insert({ user_id: B.id })
+    if (add.error) throw add.error
+    try {
+      check((await B.client.rpc('is_app_admin')).data === true, 'admin not recognised')
+      const r = await B.client.rpc('admin_stats')
+      if (r.error) throw r.error
+      const s = r.data as { users: { total: number; active_7d: number }; daily: { day: string }[]; tasks: { total: number } }
+      check(s.users.total >= createdUsers.length, 'user total too low')
+      check(s.users.active_7d >= 1 && s.tasks.total >= 1, 'activity missing')
+      check(s.daily.length === 30, `expected 30 days, got ${s.daily.length}`)
+      const text = JSON.stringify(s)
+      check(!text.includes('@'), 'stats contain an email address')
+      check(!text.includes('Reward task'), 'stats contain a task title')
+      // Another signed-in user still can't read the admin list.
+      const peek = await C.client.from('app_admins').select('user_id')
+      check(!peek.data?.length, 'non-admin can read the admin list')
+    } finally {
+      await admin.from('app_admins').delete().eq('user_id', B.id)
+    }
+  })
 }
 
 try {

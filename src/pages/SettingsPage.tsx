@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Download, Loader2, LogOut, Monitor, Moon, Share, Sun, Users } from 'lucide-react'
+import { BarChart3, Check, ChevronRight, Download, Loader2, LogOut, Monitor, Moon, Share, Sun, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ui/error-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Theme } from '@/contexts/theme-context'
+import { useIsAdmin } from '@/hooks/useAdmin'
 import { useAuth } from '@/hooks/useAuth'
 import { useInstallPrompt } from '@/hooks/useInstallPrompt'
 import { useProfile } from '@/hooks/useProfile'
@@ -93,6 +94,8 @@ export default function SettingsPage() {
             <ChevronRight className="text-muted-foreground size-4" aria-hidden />
           </Link>
         </Section>
+
+        <OwnerSection />
 
         <Section title="Notifications">
           <NotificationSettings />
@@ -206,3 +209,24 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+
+/** Only shown to accounts in app_admins. */
+function OwnerSection() {
+  const isAdmin = useIsAdmin()
+  if (!isAdmin.data) return null
+  return (
+    <Section title="Owner">
+      <Link
+        to="/admin"
+        className="hover:bg-accent focus-visible:ring-ring/50 flex items-center gap-3 rounded-xl px-4 py-3 text-sm outline-none focus-visible:ring-[3px]"
+      >
+        <BarChart3 className="text-muted-foreground size-5 shrink-0" aria-hidden />
+        <span className="flex-1">
+          <span className="block font-medium">Usage stats</span>
+          <span className="text-muted-foreground block text-xs">Sign-ups, active people and feature use. Only you can see this.</span>
+        </span>
+        <ChevronRight className="text-muted-foreground size-4" aria-hidden />
+      </Link>
+    </Section>
+  )
+}

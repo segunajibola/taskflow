@@ -16,6 +16,10 @@ interface CompletionChartProps {
   title: string
   bars: ChartBar[]
   unit?: string
+  /** table column heading; defaults to "Tasks <unit>" */
+  valueLabel?: string
+  /** false = the caller already left most labels empty; show them all without clipping */
+  thinLabels?: boolean
 }
 
 /**
@@ -23,7 +27,7 @@ interface CompletionChartProps {
  * the title names the series), current period emphasised and directly
  * labelled, every bar hoverable/focusable with a tooltip, plus a table view.
  */
-export function CompletionChart({ title, bars, unit = 'completed' }: CompletionChartProps) {
+export function CompletionChart({ title, bars, unit = 'completed', valueLabel, thinLabels = true }: CompletionChartProps) {
   const [active, setActive] = useState<string | null>(null)
   const [showTable, setShowTable] = useState(false)
   const tableId = useId()
@@ -51,7 +55,7 @@ export function CompletionChart({ title, bars, unit = 'completed' }: CompletionC
           <thead>
             <tr className="text-muted-foreground text-left text-xs">
               <th className="pb-2 font-medium">Period</th>
-              <th className="pb-2 text-right font-medium">Tasks {unit}</th>
+              <th className="pb-2 text-right font-medium">{valueLabel ?? `Tasks ${unit}`}</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -121,9 +125,9 @@ export function CompletionChart({ title, bars, unit = 'completed' }: CompletionC
           <div className="border-border ml-6 border-t" aria-hidden />
           <div className="text-muted-foreground mt-1.5 ml-6 flex gap-[2px] text-[10px]" aria-hidden>
             {bars.map((b, i) => (
-              <span key={b.key} className={cn('flex-1 truncate text-center', b.current && 'text-foreground font-medium')}>
+              <span key={b.key} className={cn('flex-1 text-center', thinLabels ? 'truncate' : 'flex justify-center overflow-visible whitespace-nowrap', b.current && 'text-foreground font-medium')}>
                 {/* Thin out labels when there are many bars. */}
-                {bars.length <= 8 || i % 2 === bars.length % 2 || b.current ? b.label : ''}
+                {!thinLabels || bars.length <= 8 || i % 2 === bars.length % 2 || b.current ? b.label : ''}
               </span>
             ))}
           </div>

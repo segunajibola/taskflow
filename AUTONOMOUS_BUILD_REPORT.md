@@ -13,6 +13,20 @@ job. It takes about 10 minutes; see section G.
 
 ---
 
+## Update: owner stats page (15 Dec 2026)
+
+| What | Where | Verified |
+|---|---|---|
+| **Stats page at `/admin`**: people signed up, active today / this week / 30 days, tasks added and done, a 30-day chart (active people, tasks done, sign-ups), and totals for notifications, calendar links, invites, connections, sent tasks, nudges, points and badges. | `src/pages/AdminPage.tsx`, `admin_stats()` | Live + browser test |
+| **Owner only.** Accounts listed in `app_admins` can open it; that table has no app access at all, so nobody can add themselves. Everyone else sees “This page is for the app owner”, and the database refuses them too. Link appears under Settings → Owner only for admins. | migration `20261216000001_admin_stats.sql`, `is_app_admin()` | Live test (non-admin, self-add, signed-out all refused) |
+| **Totals only**: no emails, names or task titles are returned. “Active” = added, changed or completed a task that day. Days are counted in the owner’s time zone. | same | Live test checks the response has no email or task title |
+| **Manage admins** from your PC (service-role key, never in the app): `npm run admin -- add <email>`, `remove <email>`, `list`. Emails are printed masked. | `scripts/admin.mts` | Your account was added 15 Dec with your OK |
+
+Results: `npm test` 124/124, `test:tasks` 24/24, `test:ui` 23/23, typecheck, lint, build OK.
+Migration applied 15 Dec with your OK; no function changes. Needs a Vercel redeploy to show up.
+
+---
+
 ## Update: points, badges, and invite links that don't expire (15 Dec 2026)
 
 | What | Where | Verified |

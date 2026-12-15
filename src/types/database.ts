@@ -5,7 +5,21 @@ export type Database = {
   
   "public": {
           Tables: {
-            "calendar_feeds": {
+            "app_admins": {
+                  Row: {
+                    "created_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"calendar_feeds": {
                   Row: {
                     "created_at": string,"last_fetched_at": string | null,"token": string,"user_id": string
                   }
@@ -234,6 +248,9 @@ isOneToOne: false
               "friend_id": string,"friend_name": string
             }[]
                            },
+"admin_stats":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "apply_notification_action":
 { Args: { "p_action": string,"p_snooze_minutes"?: number,"p_task_id": string,"p_user_id": string }; Returns: string
                            },
@@ -280,6 +297,9 @@ isOneToOne: false
                            },
 "invoke_send_reminders":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"is_app_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "is_valid_timezone":
 { Args: { "tz": string }; Returns: boolean
