@@ -447,7 +447,10 @@ async function main() {
     await page.waitFor(`document.body.innerText.includes('Completed per week')`, 'chart')
     const body = await page.text('main')
     if (!/Completed\s*\n?\s*[1-9]/.test(body)) throw new Error('completed count not shown')
+    // Points and badges card.
+    await page.waitFor(`document.querySelector('#rewards-title') && document.body.textContent.includes('Five in a day') && document.body.textContent.includes('Level 1')`, 'rewards card')
     await page.screenshot('09-progress-mobile')
+    await page.screenshot('09b-progress-rewards-mobile')
   })
 
   await step('Settings: profile, notifications, categories', async () => {
@@ -618,6 +621,7 @@ async function main() {
     await page.waitFor(`/\\/invite\\/[0-9a-f]{32}$/.test(document.querySelector('#invite-link')?.value ?? '')`, 'invite link')
     inviteLink = await page.eval<string>(`document.querySelector('#invite-link').value`)
     await page.waitFor(`document.body.innerText.includes('Grace Hopper')`, 'connection listed')
+    if (!(await page.text('main')).includes('doesn’t expire')) throw new Error('invite text still mentions expiry')
     await page.screenshot('12a-people-mobile')
 
     // Send Grace a task.
@@ -677,10 +681,10 @@ async function main() {
     await page.waitFor(byText('button', 'Log out'), 'logout button')
     await page.click(byText('button', 'Log out'))
     await page.waitFor(`location.pathname === '/login'`, 'back at login')
-    const leftovers = await page.eval<number>(
-      `Object.keys(localStorage).filter(k => k.startsWith('taskflow-cache:') || k.startsWith('taskflow-outbox:') || k === 'taskflow-auth').length`,
+    const leftovers = await page.eval<string[]>(
+      `Object.keys(localStorage).filter(k => k.startsWith('taskflow-cache:') || k.startsWith('taskflow-outbox:') || k === 'taskflow-auth')`,
     )
-    if (leftovers > 0) throw new Error('user data left in storage after logout')
+    if (leftovers.length > 0) throw new Error(`user data left in storage after logout: ${leftovers.map((k) => k.replace(/[0-9a-f-]{36}/, '<id>')).join(', ')}`)
     // Returning visitor on this device: "/" goes to log in, but /welcome still works.
     await page.goto('/')
     await page.waitFor(`location.pathname === '/login'`, '/ -> /login after logout')

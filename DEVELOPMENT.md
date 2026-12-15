@@ -20,6 +20,7 @@ Supabase (Postgres, Auth, Edge Functions, Cron), deployed on Vercel.
 | 11 | Calendar sync: private subscribe link (`calendar_feeds`, `calendar-feed` function) + "Add to calendar" per task; shared builder `supabase/functions/_shared/ics.ts` | Done 2026-12-15 (`npm test` 115, `test:tasks` 18/18, `test:ui` 19/19) |
 | 12 | Landing page for first-time visitors at "/" and `/welcome`; returning devices and the installed app skip it (`decideStart`, `taskflow-has-account` flag) | Done 2026-12-15 (`npm test` 120, `test:ui` 21/21) |
 | 13 | People: invite links, connections (mute/remove), send a task (`tasks.sent_by`, `send_task`), sender sees done/not done (`my_sent_tasks`), nudges (`claim_nudge` + `share` function) | Done 2026-12-15 (`test:tasks` 21/21, `test:ui` 22/22) |
+| 14 | Points & badges (`points_ledger`, `user_badges`, trigger `tasks_award_points`), invite links without expiry + cancel, logout offline-copy race fixed | Done 2026-12-15 (`npm test` 124, `test:tasks` 23/23, `test:ui` 22/22 ×3) |
 
 **Reminder sounds:** these only play while the app is open on screen; a closed
 web app can't choose its notification sound (the phone's own sound plays).
@@ -35,6 +36,8 @@ stay on the device at logout (like the theme).
 **Calendar sync:** the feed URL is `<SUPABASE_URL>/functions/v1/calendar-feed/<token>.ics`; the token is 64 hex chars made on the server, readable only by its owner. The function (no JWT) looks it up with the service role and returns pending + completed dated tasks from 90 days back. Date-only tasks (23:59 local) become all-day events. No VALARMs.
 
 **People:** every cross-account action goes through security-definer functions in `20261215000002_people_sharing.sql`; table access stays own-rows-only. `tasks_guard_sent_by` stops API users setting or changing `sent_by` (allowed: definer functions, backend, nested repeat trigger). Pending invite opened signed out: localStorage `taskflow-pending-invite`, picked up by AppShell after login.
+
+**Rewards:** awarded only by the `tasks_award_points` trigger (security definer) when status becomes completed. Badge ids live in both `src/lib/rewards/catalog.ts` and the `user_badges` CHECK (unit test compares them). Seen badges per device: localStorage `taskflow-badges-seen:<user>`.
 
 **Offline changes:** every task/checklist/category change is a plain operation
 (`src/lib/task-ops.ts`). It's applied to the screen at once and sent through

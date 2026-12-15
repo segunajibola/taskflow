@@ -49,14 +49,14 @@ export type Database = {
                   ]
                 },"invites": {
                   Row: {
-                    "created_at": string,"expires_at": string,"inviter_id": string,"token": string,"used_at": string | null,"used_by": string | null
+                    "created_at": string,"expires_at": string | null,"inviter_id": string,"token": string,"used_at": string | null,"used_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"expires_at"?: string,"inviter_id": string,"token": string,"used_at"?: string | null,"used_by"?: string | null
+                    "created_at"?: string,"expires_at"?: string | null,"inviter_id": string,"token": string,"used_at"?: string | null,"used_by"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"expires_at"?: string,"inviter_id"?: string,"token"?: string,"used_at"?: string | null,"used_by"?: string | null
+                    "created_at"?: string,"expires_at"?: string | null,"inviter_id"?: string,"token"?: string,"used_at"?: string | null,"used_by"?: string | null
                   }
                   Relationships: [
                     
@@ -100,6 +100,20 @@ isOneToOne: false
       referencedRelation: "tasks"
       referencedColumns: ["id"]
     }
+                  ]
+                },"points_ledger": {
+                  Row: {
+                    "created_at": string,"id": string,"on_time": boolean,"points": number,"reason": string,"related_user": string | null,"task_id": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"on_time"?: boolean,"points": number,"reason": string,"related_user"?: string | null,"task_id"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"on_time"?: boolean,"points"?: number,"reason"?: string,"related_user"?: string | null,"task_id"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"profiles": {
                   Row: {
@@ -195,6 +209,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"user_badges": {
+                  Row: {
+                    "badge": string,"earned_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "badge": string,"earned_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "badge"?: string,"earned_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
@@ -211,6 +239,12 @@ isOneToOne: false
                            },
 "are_connected":
 { Args: { "p_a": string,"p_b": string }; Returns: boolean
+                           },
+"award_badge":
+{ Args: { "p_badge": string,"p_user": string }; Returns: undefined
+                           },
+"cancel_invite":
+{ Args: { "p_token": string }; Returns: undefined
                            },
 "claim_daily_summaries":
 { Args: { "batch_size"?: number,"p_only_user"?: string }; Returns: {
@@ -255,6 +289,16 @@ isOneToOne: false
               "created_at": string,"friend_id": string,"muted": boolean,"name": string
             }[]
                            },
+"my_points":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "this_week": number,"today": number,"total": number
+            }[]
+                           },
+"my_points_history":
+{ Args: { "p_limit"?: number }; Returns: {
+              "created_at": string,"id": string,"label": string,"points": number,"reason": string
+            }[]
+                           },
 "my_sent_tasks":
 { Args: Record<PropertyKey, never>; Returns: {
               "created_at": string,"done": boolean,"due_at": string,"id": string,"last_nudged_at": string,"recipient_id": string,"recipient_name": string,"title": string
@@ -271,6 +315,9 @@ isOneToOne: false
                            },
 "reset_calendar_feed":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"reward_streak":
+{ Args: { "p_tz": string,"p_user": string }; Returns: number
                            },
 "send_task":
 { Args: { "p_description"?: string,"p_due_at"?: string,"p_priority"?: Database["public"]['Enums']["task_priority"],"p_remind_at"?: (string)[],"p_repeat_rule"?: string,"p_title": string,"p_to": string }; Returns: string

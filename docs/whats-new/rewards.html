@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Taskflow: points and badges</title>
+<!-- Two images for points and badges. Render with #spotlight or #howto. -->
+<link rel="stylesheet" href="features.css">
+<style>
+  .kicker { margin-top: 44px; }
+  h1 { font-size: 72px; }
+  .sub { margin-top: 18px; font-size: 26px; }
+  .stage { margin: 30px 0 26px; flex-direction: column; gap: 22px; }
+
+  .toast { width: 860px; display: flex; align-items: center; gap: 18px; padding: 22px 26px; border-radius: 24px; background: #18181b; border: 1.5px solid rgba(255,255,255,.12); box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+  .toast .medal { font-size: 46px; line-height: 1; }
+  .toast h3 { font-size: 28px; font-weight: 700; }
+  .toast p { font-size: 21px; color: #a1a1aa; margin-top: 2px; }
+  .card { width: 860px; background: #fafafa; color: #18181b; border-radius: 30px; padding: 28px 32px;
+    box-shadow: 0 40px 120px rgba(0,0,0,.55), 0 0 0 1.5px rgba(255,255,255,.08); }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .lab { font-size: 18px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #71717a; }
+  .pts { font-size: 68px; font-weight: 800; letter-spacing: -2px; line-height: 1.05; margin-top: 4px; }
+  .small { font-size: 20px; color: #71717a; }
+  .lvl { text-align: right; }
+  .lvl b { display: block; font-size: 30px; margin-top: 2px; }
+  .bar { margin-top: 20px; height: 14px; border-radius: 999px; background: #e4e4e7; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 10%; background: #18181b; border-radius: 999px; }
+  .badges { margin-top: 22px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .b { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; border: 1.5px solid #e4e4e7; background: #fff; }
+  .b.locked { border-style: dashed; opacity: .5; }
+  .b .ic { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #fef3c7; color: #b45309; flex-shrink: 0; }
+  .b.locked .ic { background: #f4f4f5; color: #71717a; }
+  .b .ic svg { width: 24px; height: 24px; }
+  .b span { font-size: 19px; font-weight: 700; line-height: 1.2; }
+  .perks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 860px; }
+  .perk { display: flex; align-items: center; gap: 14px; padding: 15px 22px; border-radius: 18px; background: rgba(255,255,255,.06); border: 1.5px solid rgba(255,255,255,.08); font-size: 22px; color: #e4e4e7; }
+  .perk b { color: var(--accent); font-size: 26px; min-width: 56px; }
+
+  /* how to earn */
+  .earn { width: 936px; display: flex; flex-direction: column; gap: 12px; }
+  .way { display: flex; align-items: center; gap: 24px; padding: 20px 28px; border-radius: 22px; background: rgba(255,255,255,.06); border: 1.5px solid rgba(255,255,255,.09); }
+  .way .p { width: 120px; flex-shrink: 0; font-size: 40px; font-weight: 800; color: var(--accent); letter-spacing: -1px; }
+  .way h3 { font-size: 27px; font-weight: 700; }
+  .way p { font-size: 20px; color: #a1a1aa; margin-top: 3px; }
+  .grid { width: 936px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .g { display: flex; align-items: center; gap: 14px; padding: 13px 18px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1.5px solid rgba(255,255,255,.07); }
+  .g .ic { width: 40px; height: 40px; border-radius: 50%; background: rgba(196,181,253,.16); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .g .ic svg { width: 22px; height: 22px; }
+  .g b { display: block; font-size: 20px; }
+  .g small { display: block; font-size: 17px; color: #a1a1aa; }
+  .sec { width: 936px; font-size: 19px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #a1a1aa; margin-bottom: -6px; }
+</style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="brand">
+    <img src="../../public/pwa-192x192.png" alt="">
+    <div class="name">Taskflow</div>
+    <div class="pill">New feature</div>
+  </div>
+
+  <!-- 1. Spotlight -->
+  <section class="slide" data-id="spotlight">
+    <div class="kicker"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/></svg> Points &amp; badges</div>
+    <h1>Every task done<br><em>now counts.</em></h1>
+    <p class="sub">Earn points for finishing tasks, level up, and collect badges along the way.</p>
+    <div class="stage">
+      <div class="toast">
+        <div class="medal">🏅</div>
+        <div><h3>Badge earned: Five in a day</h3><p>Complete 5 tasks in one day</p></div>
+      </div>
+      <div class="card">
+        <div class="top">
+          <div>
+            <div class="lab">Points</div>
+            <div class="pts">340</div>
+            <div class="small">+50 today · +120 this week</div>
+          </div>
+          <div class="lvl"><span class="small">Level 3</span><b>Focused</b></div>
+        </div>
+        <div class="bar"><i></i></div>
+        <div class="small" style="margin-top:8px">360 points to the next level</div>
+        <div class="badges">
+          <div class="b"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/></svg></div><span>First step</span></div>
+          <div class="b"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/></svg></div><span>Five in a day</span></div>
+          <div class="b"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/></svg></div><span>On a roll</span></div>
+          <div class="b"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/></svg></div><span>10 done</span></div>
+          <div class="b locked"><div class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><span>Week streak</span></div>
+          <div class="b locked"><div class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><span>Good company</span></div>
+        </div>
+      </div>
+      <div class="perks">
+        <div class="perk"><b>+10</b> for every task you finish</div>
+        <div class="perk"><b>+5</b> more for tasks from others</div>
+        <div class="perk"><b>+50</b> when your invitee does a task</div>
+        <div class="perk"><b>10</b> badges to collect</div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Open <b>Progress</b> to see yours</span><span>Points start counting now</span></footer>
+  </section>
+
+  <!-- 2. How to earn -->
+  <section class="slide" data-id="howto">
+    <div class="kicker"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/></svg> Points &amp; badges · how to earn</div>
+    <h1>Finish tasks.<br><em>Bring friends.</em></h1>
+    <p class="sub">There’s nothing to switch on. Points arrive the moment you tick a task off.</p>
+    <div class="stage" style="gap:14px">
+      <div class="earn">
+        <div class="way"><div class="p">+10</div><div><h3>Complete a task</h3><p>From the app, a notification’s Done button, or any device</p></div></div>
+        <div class="way"><div class="p">+5</div><div><h3>…that someone sent you</h3><p>On top of the 10, for tasks from your People</p></div></div>
+        <div class="way"><div class="p">+50</div><div><h3>Invite someone new</h3><p>When they join with your link and finish their first task</p></div></div>
+      </div>
+      <div class="sec">Some badges to chase</div>
+      <div class="grid">
+        <div class="g"><div class="ic"><svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></div><div><b>Five in a day</b><small>5 tasks in one day</small></div></div>
+        <div class="g"><div class="ic"><svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.3 1.5 1.2 2.3 2.5 2.8z"/></svg></div><div><b>Week streak</b><small>A task every day for 7 days</small></div></div>
+        <div class="g"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div><div><b>Right on time</b><small>10 tasks done before they’re due</small></div></div>
+        <div class="g"><div class="ic"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg></div><div><b>Team player</b><small>5 tasks from others done</small></div></div>
+        <div class="g"><div class="ic"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div><div><b>100 done</b><small>Complete 100 tasks</small></div></div>
+        <div class="g"><div class="ic"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></div><div><b>Good company</b><small>Your first invite bonus</small></div></div>
+      </div>
+    </div>
+    <footer><span class="tip"><span class="dot"></span>Fair play: up to 20 tasks a day</span><span>Instant tick-offs don’t count</span></footer>
+  </section>
+
+  <script>
+    const id = location.hash.slice(1) || 'spotlight'
+    document.querySelector(`.slide[data-id="${id}"]`).classList.add('on')
+    document.body.style.setProperty('--accent', '#c4b5fd')
+    document.body.style.setProperty('--glow', 'rgba(167,139,250,.26)')
+  </script>
+</body>
+</html>

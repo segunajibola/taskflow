@@ -1,4 +1,4 @@
-import { BellOff, BellRing, Check, CheckCircle2, Circle, Copy, Link2, Loader2, Send, Share2, UserMinus, Users } from 'lucide-react'
+import { BellOff, BellRing, Check, CheckCircle2, Circle, Copy, Link2, Loader2, Send, Share2, UserMinus, Users, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -10,12 +10,22 @@ import { ErrorState } from '@/components/ui/error-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useNow } from '@/hooks/useNow'
-import { useConnections, useCreateInvite, useNudge, useRemoveConnection, useSentTasks, useSetMuted } from '@/hooks/usePeople'
+import {
+  useCancelInvite,
+  useConnections,
+  useCreateInvite,
+  useNudge,
+  useOpenInvites,
+  useRemoveConnection,
+  useSentTasks,
+  useSetMuted,
+} from '@/hooks/usePeople'
 import { useTimeZone } from '@/hooks/useTimeZone'
 import { useToast } from '@/hooks/useToast'
 import { inviteUrl, type Connection, type SentTask } from '@/services/people.service'
 import { friendlyMessage } from '@/utils/auth-errors'
-import { formatDue } from '@/utils/dates'
+import { POINTS } from '@/lib/rewards/catalog'
+import { dayKey, formatDayKey, formatDue } from '@/utils/dates'
 
 const NUDGE_GAP_MS = 60 * 60_000
 
@@ -64,30 +74,19 @@ export default function PeoplePage() {
 
 function Invite() {
   const create = useCreateInvite()
+  const open = useOpenInvites()
+  const cancel = useCancelInvite()
   const { toast } = useToast()
-  const [link, setLink] = useState<string | null>(null)
+  const tz = useTimeZone()
+  const [fresh, setFresh] = useState<string | null>(null)
 
   const make = () =>
     create.mutate(undefined, {
-      onSuccess: (token) => setLink(inviteUrl(token)),
-      onError: (err) => toast({ title: 'Couldn’t create a link', description: friendlyMessage(err), variant: 'error' }),
+      onSuccess: (token) => setFresh(token),
+      onError: (err) => toast({ title: 'Couldn’t create a link', description: err.message, variant: 'error' }),
     })
 
-  const share = async () => {
-    if (!link) return
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'Join me on Taskflow', text: 'Connect with me on Taskflow so we can send each other tasks:', url: link })
-        return
-      } catch (err) {
-        if ((err as Error).name === 'AbortError') return
-      }
-    }
-    await copy()
-  }
-
-  const copy = async () => {
-    if (!link) return
+  const copy = async (link: string) => {
     try {
       await navigator.clipboard.writeText(link)
       toast({ title: 'Invite link copied' })
@@ -96,6 +95,21 @@ function Invite() {
     }
   }
 
+  const share = async (link: string) => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'Join me on Taskflow', text: 'Connect with me on Taskflow so we can send each other tasks:', url: link })
+        return
+      } catch (err) {
+        if ((err as Error).name === 'AbortError') return
+      }
+    }
+    await copy(link)
+  }
+
+  const invites = open.data ?? []
+  const freshLink = fresh && invites.some((i) => i.token === fresh) ? inviteUrl(fresh) : null
+
   return (
     <section className="bg-card flex flex-col gap-3 rounded-xl border p-4 text-sm" aria-labelledby="people-invite">
       <h2 id="people-invite" className="font-medium">
@@ -103,37 +117,69 @@ function Invite() {
       </h2>
       <p className="text-muted-foreground">
         Send them a link. When they open it, you’re connected and can send each other tasks and reminders. Each link
-        works once and lasts 7 days.
+        works for one person and doesn’t expire. You get {POINTS.inviteBonus} points when someone new you invited
+        finishes their first task.
       </p>
-      {!link ? (
-        <Button className="self-start" onClick={make} disabled={create.isPending}>
-          {create.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Link2 aria-hidden />}
-          Create invite link
-        </Button>
-      ) : (
+
+      {freshLink && (
         <>
           <div className="flex gap-2">
             <input
               id="invite-link"
               aria-label="Invite link"
               readOnly
-              value={link}
+              value={freshLink}
               onFocus={(e) => e.currentTarget.select()}
               className="bg-muted min-w-0 flex-1 truncate rounded-md border px-3 py-2 font-mono text-xs"
             />
-            <Button variant="outline" size="icon" aria-label="Copy invite link" onClick={() => void copy()}>
+            <Button variant="outline" size="icon" aria-label="Copy invite link" onClick={() => void copy(freshLink)}>
               <Copy aria-hidden />
             </Button>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void share()}>
-              <Share2 aria-hidden /> Share link
-            </Button>
-            <Button variant="ghost" onClick={make} disabled={create.isPending}>
-              New link
-            </Button>
-          </div>
+          <Button className="self-start" onClick={() => void share(freshLink)}>
+            <Share2 aria-hidden /> Share link
+          </Button>
         </>
+      )}
+      <Button variant={freshLink ? 'outline' : 'default'} className="self-start" onClick={make} disabled={create.isPending}>
+        {create.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Link2 aria-hidden />}
+        {freshLink ? 'Create another link' : 'Create invite link'}
+      </Button>
+
+      {invites.filter((i) => i.token !== fresh).length > 0 && (
+        <div className="mt-1 border-t pt-3">
+          <p className="text-muted-foreground mb-1 text-xs font-medium">Unused links</p>
+          <ul className="flex flex-col">
+            {invites
+              .filter((i) => i.token !== fresh)
+              .map((i) => (
+                <li key={i.token} className="flex items-center gap-2 py-1">
+                  <span className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-xs">…/invite/{i.token.slice(0, 8)}…</span>
+                  <span className="text-muted-foreground hidden text-xs sm:inline">
+                    {formatDayKey(dayKey(new Date(i.created_at), tz), dayKey(new Date(), tz))}
+                  </span>
+                  <Button variant="ghost" size="icon" aria-label="Share this link" onClick={() => void share(inviteUrl(i.token))}>
+                    <Share2 aria-hidden />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Cancel this link"
+                    className="hover:text-destructive"
+                    disabled={cancel.isPending}
+                    onClick={() =>
+                      cancel.mutate(i.token, {
+                        onSuccess: () => toast({ title: 'Link cancelled', description: 'Nobody can use it now.' }),
+                        onError: (err) => toast({ title: 'Couldn’t cancel', description: friendlyMessage(err), variant: 'error' }),
+                      })
+                    }
+                  >
+                    <X aria-hidden />
+                  </Button>
+                </li>
+              ))}
+          </ul>
+        </div>
       )}
     </section>
   )

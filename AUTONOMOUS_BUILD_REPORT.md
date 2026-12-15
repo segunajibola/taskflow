@@ -13,6 +13,32 @@ job. It takes about 10 minutes; see section G.
 
 ---
 
+## Update: points, badges, and invite links that don't expire (15 Dec 2026)
+
+| What | Where | Verified |
+|---|---|---|
+| **Invite links never expire**; still one use each. "Unused links" list on People with Share and **Cancel** (owner only). Max 20 unused. | migration `20261215000003_rewards_open_invites.sql`, `cancel_invite()`, `PeoplePage.tsx` | Live test |
+| **Points**: +10 per completed task, +5 more if someone sent it to you, +50 to the inviter when a **new** account that joined through their link completes its first task. Awarded by a database trigger at the moment a task becomes completed (app, notification button or any device). | `tasks_award_points()`, `points_ledger`, `my_points()`, `my_points_history()` | Live test |
+| **Anti-cheat**: each task pays once (reopen + complete again = nothing); tasks completed within 1 minute of being created earn nothing; max 20 rewarded tasks a day; users can read but never write points or badges. | same | Live test tries each of these |
+| **Badges** (10): First step, Five in a day, On a roll (3-day streak), Week streak (7), Right on time (10 before due), 10 / 50 / 100 done, Team player (5 tasks from others), Good company (first invite bonus). | `user_badges`, `src/lib/rewards/catalog.ts` | Unit test keeps app and database lists in sync |
+| **Progress → Points card**: total, today, this week, level (Getting started → Legend) with progress bar, all badges (locked ones greyed out with how to earn them), recent points. "🏅 Badge earned" message when a new one arrives. | `RewardsCard.tsx`, `BadgeWatcher.tsx` | Browser test |
+
+Points start from 15 Dec: earlier completions aren't counted. An existing user
+who connects through your link doesn't earn you the invite bonus (only new sign-ups).
+
+**Bug found and fixed (logout privacy):** if a task/category refresh was still
+running at the moment of logout, it could finish afterwards and write that list
+back into the offline copy, so data could be left on the device after logging out.
+It showed up as an intermittent `test:ui` failure (first seen earlier today; then
+1 in 2 runs). The offline copy now saves only while a login is stored on the
+device, only for the signed-in account, and ignores results from cleared queries
+(`src/lib/offline-cache.ts`). 3 full `test:ui` runs in a row passed afterwards.
+
+Results: `npm test` 124/124, `test:tasks` 23/23, `test:ui` 22/22 (×3), typecheck,
+lint, build OK. Migration applied 15 Dec with your OK; no function changes.
+
+---
+
 ## Update: People — invite, send a task, nudge (15 Dec 2026)
 
 | What | Where | Verified |

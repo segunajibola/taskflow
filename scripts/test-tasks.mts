@@ -677,6 +677,109 @@ async function run() {
     const kept = await B.client.from('tasks').select('id').eq('id', taskId)
     check(kept.data?.length === 1, 'removing a person deleted their sent tasks from your list')
   })
+
+  await scenario('Invite links: no expiry, one use, can be cancelled (only by their owner)', async () => {
+    const made = await A.client.rpc('create_invite')
+    if (made.error) throw made.error
+    const row = await admin.from('invites').select('expires_at').eq('token', made.data).single()
+    check(row.data && row.data.expires_at === null, `new link expires at ${row.data?.expires_at}`)
+    const open = await A.client.from('invites').select('token').is('used_at', null)
+    check(open.data?.some((i: { token: string }) => i.token === made.data), 'open invite not listed for its owner')
+    const notMine = await B.client.from('invites').select('token')
+    check(notMine.data?.length === 0, "B can see A's invites")
+    await B.client.rpc('cancel_invite', { p_token: made.data })
+    check((await anon().rpc('invite_info', { p_token: made.data })).data?.[0]?.status === 'ok', 'someone else cancelled the link')
+    const cancel = await A.client.rpc('cancel_invite', { p_token: made.data })
+    if (cancel.error) throw cancel.error
+    check((await anon().rpc('invite_info', { p_token: made.data })).data?.[0]?.status === 'not_found', 'cancelled link still works')
+  })
+
+  await scenario('Points & badges: awarded on completion, once per task, no farming, invite bonus only for new users', async () => {
+    const points = async (who: { client: SupabaseClient }) => {
+      const r = await who.client.rpc('my_points')
+      if (r.error) throw r.error
+      return r.data[0] as { total: number; today: number; this_week: number }
+    }
+    const badges = async (who: { client: SupabaseClient }) =>
+      ((await who.client.from('user_badges').select('badge')).data ?? []).map((b: { badge: string }) => b.badge).sort()
+    // Tasks "created" 2 minutes ago, so the 1-minute anti-farming rule doesn't apply.
+    const oldTasks = async (owner: string, n: number, extra: object = {}) => {
+      const rows = Array.from({ length: n }, (_, i) => ({
+        user_id: owner, title: `Reward task ${i}`, created_at: iso(-2 * 60_000), due_at: iso(DAY), status: 'pending', ...extra,
+      }))
+      const r = await admin.from('tasks').insert(rows).select('id')
+      if (r.error) throw r.error
+      return r.data.map((t: { id: string }) => t.id)
+    }
+
+    // A invites a brand-new user D.
+    const inv = await A.client.rpc('create_invite')
+    if (inv.error) throw inv.error
+    await new Promise((r) => setTimeout(r, 1500))
+    const D = await makeUser('d')
+    const acc = await D.client.rpc('accept_invite', { p_token: inv.data })
+    if (acc.error) throw acc.error
+    const aBefore = (await points(A)).total
+
+    const [t1, ...rest] = await oldTasks(D.id, 5)
+    await D.client.from('tasks').update({ status: 'completed' }).eq('id', t1)
+    check((await points(D)).total === 10, 'first task did not earn 10')
+    check((await points(A)).total === aBefore + 50, 'inviter did not get the 50 bonus')
+    check((await badges(A)).includes('first_invite'), 'inviter missing first_invite badge')
+    check((await badges(D)).includes('first_task'), 'missing first_task badge')
+
+    // Reopen + complete again: no second payout.
+    await D.client.from('tasks').update({ status: 'pending' }).eq('id', t1)
+    await D.client.from('tasks').update({ status: 'completed' }).eq('id', t1)
+    check((await points(D)).total === 10, 're-completing paid again')
+
+    // Created and ticked off straight away: nothing.
+    const quick = await D.client.from('tasks').insert({ title: 'Instant' }).select('id').single()
+    await D.client.from('tasks').update({ status: 'completed' }).eq('id', quick.data!.id)
+    check((await points(D)).total === 10, 'a just-created task earned points')
+
+    // Four more today -> 5 in a day; all were due tomorrow -> on time.
+    for (const id of rest) await D.client.from('tasks').update({ status: 'completed' }).eq('id', id)
+    const dp = await points(D)
+    check(dp.total === 50 && dp.today === 50, `expected 50 today, got ${JSON.stringify(dp)}`)
+    check((await badges(D)).includes('five_in_a_day'), 'five_in_a_day not awarded')
+    check((await points(A)).total === aBefore + 50, 'inviter got the bonus more than once')
+
+    // Task someone sent you: +5 bonus.
+    const sent = await A.client.rpc('send_task', { p_to: D.id, p_title: 'From A' })
+    if (sent.error) throw sent.error
+    await admin.from('tasks').update({ created_at: iso(-2 * 60_000) }).eq('id', sent.data)
+    await D.client.from('tasks').update({ status: 'completed' }).eq('id', sent.data)
+    check((await points(D)).total === 65, 'sent-task bonus missing')
+    const hist = await A.client.rpc('my_points_history', { p_limit: 5 })
+    check(hist.data?.some((h: { reason: string; label: string }) => h.reason === 'invite_bonus' && h.label === 'Tester d'), 'invite bonus not in history')
+
+    // Nobody can give themselves points or badges, or read someone else's.
+    const fakePts = await D.client.from('points_ledger').insert({ user_id: D.id, points: 1000, reason: 'task_completed' })
+    check(fakePts.error, 'user inserted points')
+    const fakeBadge = await D.client.from('user_badges').insert({ user_id: D.id, badge: 'tasks_100' })
+    check(fakeBadge.error, 'user inserted a badge')
+    await D.client.from('points_ledger').update({ points: 999 }).eq('user_id', D.id)
+    check((await points(D)).total === 65, 'user changed their points')
+    const peek = await D.client.from('points_ledger').select('id').eq('user_id', A.id)
+    check(peek.data?.length === 0, "user can read someone else's points")
+
+    // An existing user (C) joining through a link earns the inviter nothing.
+    const inv2 = await A.client.rpc('create_invite')
+    await C.client.rpc('accept_invite', { p_token: inv2.data })
+    const [c1] = await oldTasks(C.id, 1)
+    const aMid = (await points(A)).total
+    await C.client.from('tasks').update({ status: 'completed' }).eq('id', c1)
+    check((await points(C)).total === 10, 'existing user did not earn their own 10')
+    check((await points(A)).total === aMid, 'invite bonus paid for an existing user')
+
+    // Daily cap: at most 20 rewarded tasks a day.
+    const many = await oldTasks(C.id, 22, { title: 'Cap task' })
+    const bulk = await C.client.from('tasks').update({ status: 'completed' }).in('id', many)
+    if (bulk.error) throw bulk.error
+    const cp = await points(C)
+    check(cp.today === 200, `daily cap: expected 200 today, got ${cp.today}`)
+  })
 }
 
 try {

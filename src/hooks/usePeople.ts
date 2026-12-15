@@ -6,6 +6,7 @@ import { useAuth } from './useAuth'
 export const peopleKeys = {
   connections: (userId: string) => ['people', userId, 'connections'] as const,
   sent: (userId: string) => ['people', userId, 'sent'] as const,
+  invites: (userId: string) => ['people', userId, 'invites'] as const,
 }
 
 export function useConnections() {
@@ -40,8 +41,23 @@ function useInvalidatePeople() {
   return () => qc.invalidateQueries({ queryKey: ['people', user?.id ?? 'anonymous'] })
 }
 
+export function useOpenInvites() {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: peopleKeys.invites(user?.id ?? 'anonymous'),
+    queryFn: () => peopleService.openInvites(),
+    enabled: !!user,
+  })
+}
+
 export function useCreateInvite() {
-  return useMutation({ mutationFn: () => peopleService.createInvite() })
+  const invalidate = useInvalidatePeople()
+  return useMutation({ mutationFn: () => peopleService.createInvite(), onSuccess: invalidate })
+}
+
+export function useCancelInvite() {
+  const invalidate = useInvalidatePeople()
+  return useMutation({ mutationFn: (token: string) => peopleService.cancelInvite(token), onSettled: invalidate })
 }
 
 export function useAcceptInvite() {

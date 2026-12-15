@@ -3,6 +3,7 @@ import { Suspense, useEffect, type ReactNode } from 'react'
 import { Outlet, useNavigate } from 'react-router'
 
 import { ReminderAlarm } from '@/components/reminders/ReminderAlarm'
+import { BadgeWatcher } from '@/components/rewards/BadgeWatcher'
 import { TaskUIProvider } from '@/contexts/TaskUIProvider'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
 import { pendingInvite } from '@/services/people.service'
@@ -37,6 +38,7 @@ export function AppShell() {
           <BottomNav />
         </div>
         <PendingInvite />
+        <BadgeWatcher />
         {/* Rings with a sound when a reminder is due while the app is open. */}
         <ReminderAlarm />
       </Shortcuts>

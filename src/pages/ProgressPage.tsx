@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router'
 
 import { CompletionChart, type ChartBar } from '@/components/dashboard/CompletionChart'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { RewardsCard } from '@/components/rewards/RewardsCard'
 import { TaskList } from '@/components/tasks/TaskList'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -113,6 +114,8 @@ export default function ProgressPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader title="Progress" description="Based on your real tasks, in your time zone." />
+
+      <RewardsCard />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <SegmentedControl<Period> label="Period" value={period} onChange={(p) => set(p, anchor)} options={PERIODS} className="sm:w-64" size="sm" />

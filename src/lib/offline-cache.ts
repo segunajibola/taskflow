@@ -1,5 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 
+import { AUTH_STORAGE_KEY } from './supabase'
+
 // Keeps a copy of the user's tasks, categories and profile in localStorage so
 // the app can show them when opened offline. Cleared on logout.
 
@@ -15,6 +17,14 @@ interface Saved {
 }
 
 const storageKey = (queryKey: readonly unknown[]) => VERSIONED_PREFIX + JSON.stringify(queryKey)
+
+// Only the signed-in account's data is saved. Set by the auth provider; set to
+// null on logout BEFORE the copy is cleared, so a request that finishes late
+// (after logout) can't write the old account's data back.
+let activeUser: string | null = null
+export function setOfflineCacheUser(userId: string | null) {
+  activeUser = userId
+}
 
 /** Put saved data into the query cache (marked old, so it refetches when online). */
 export function hydrateOfflineCache(client: QueryClient, userId: string) {
@@ -40,8 +50,13 @@ export function startOfflinePersistence(client: QueryClient): () => void {
   return client.getQueryCache().subscribe((event) => {
     if (event.type !== 'updated' || event.action.type !== 'success') return
     const key = event.query.queryKey
-    if (!PERSISTED.has(String(key[0])) || key[1] === 'anonymous') return
+    if (!PERSISTED.has(String(key[0])) || key[1] === 'anonymous' || key[1] !== activeUser) return
+    // A query removed from the cache (e.g. by logout) that finished afterwards.
+    if (client.getQueryCache().get(event.query.queryHash) !== event.query) return
     try {
+      // No login stored on this device = logged out (Supabase removes it before
+      // announcing the logout), so a late result is never written back.
+      if (!localStorage.getItem(AUTH_STORAGE_KEY)) return
       const saved: Saved = { savedAt: Date.now(), data: event.query.state.data }
       localStorage.setItem(storageKey(key), JSON.stringify(saved))
     } catch {

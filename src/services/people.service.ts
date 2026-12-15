@@ -41,7 +41,28 @@ async function functionError(error: unknown): Promise<Error> {
   return error instanceof Error ? error : new Error('Something went wrong')
 }
 
+export interface OpenInvite {
+  token: string
+  created_at: string
+}
+
 export const peopleService = {
+  /** Links you made that nobody has used yet. */
+  async openInvites(): Promise<OpenInvite[]> {
+    const { data, error } = await getSupabase()
+      .from('invites')
+      .select('token, created_at')
+      .is('used_at', null)
+      .order('created_at', { ascending: false })
+    if (error) throw error
+    return data ?? []
+  },
+
+  async cancelInvite(token: string): Promise<void> {
+    const { error } = await getSupabase().rpc('cancel_invite', { p_token: token })
+    if (error) throw error
+  },
+
   async createInvite(): Promise<string> {
     const { data, error } = await getSupabase().rpc('create_invite')
     if (error) throw error

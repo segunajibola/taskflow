@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 
 import { useToast } from '@/hooks/useToast'
 import { markKnownDevice } from '@/lib/known-device'
-import { clearOfflineCache, hydrateOfflineCache, startOfflinePersistence } from '@/lib/offline-cache'
+import { clearOfflineCache, hydrateOfflineCache, setOfflineCacheUser, startOfflinePersistence } from '@/lib/offline-cache'
 import { outbox } from '@/lib/outbox'
 import { queryClient } from '@/lib/query-client'
 import { hadStoredSession, initialAuthRedirect, supabase } from '@/lib/supabase'
@@ -84,6 +84,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // saved session (INITIAL_SESSION, read from storage, no network request),
     // then again whenever the session changes or is refreshed.
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      // Before anything else: only this account's data may be saved offline.
+      setOfflineCacheUser(next?.user.id ?? null)
       if (event === 'INITIAL_SESSION' && !next && hadStoredSession) {
         // A login was saved but couldn't be restored: it has expired.
         setSessionExpired(true)

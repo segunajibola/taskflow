@@ -16,7 +16,7 @@ import { friendlyMessage } from '@/utils/auth-errors'
 const PROBLEMS = {
   not_found: { title: 'This invite link isn’t valid', text: 'Check you copied the whole link, or ask for a new one.' },
   used: { title: 'This invite has already been used', text: 'Each link works once. Ask for a new one.' },
-  expired: { title: 'This invite has expired', text: 'Links last 7 days. Ask for a new one.' },
+  expired: { title: 'This invite has expired', text: 'Ask for a new one.' },
 } as const
 
 /** /invite/:token, opened from a shared invite link. */
